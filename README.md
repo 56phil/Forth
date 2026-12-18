@@ -1,9 +1,10 @@
 # Fibonacci in gforth
 
-Two GNU Forth (gforth) scripts that print the first N Fibonacci numbers, with
-arbitrary precision. Everything here is Forth for gforth: each script starts
-with a shebang that runs gforth, and every example below is either
-`./script N` (the shebang execs gforth) or `gforth script N`.
+Two GNU Forth (gforth) programs over a shared arbitrary-precision library:
+`fibi` prints the first N Fibonacci numbers, and `fastfib.fs` prints just
+F(N) by fast doubling. Everything here is Forth for gforth: each program
+starts with a shebang that runs gforth, and every example below is either
+`./program N` (the shebang execs gforth) or `gforth program N`.
 
 ## Requirements
 
@@ -14,71 +15,118 @@ with a shebang that runs gforth, and every example below is either
   ```
 
 - The shebang line is `#! /opt/homebrew/bin/gforth`. If gforth lives
-  elsewhere, change that line or run the scripts through the interpreter, as
+  elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-Both files are executable (`chmod +x` is already applied in the repository).
+The two programs and `bignum-test.fs` are executable (`chmod +x` is already
+applied in the repository).
 
 ## Usage
 
-All four of these do the same thing, because line 1 makes the scripts
-directly executable by gforth:
+`fibi N` prints F(0) through F(N-1):
 
 ```sh
-./fibi 10
-./FastFibi 10
-gforth fibi 10
-gforth FastFibi 10
-```
-
-```
+$ ./fibi 10
 0 1 1 2 3 5 8 13 21 34
 ```
 
-`N` is the number of terms printed, F(0) through F(N-1).
+The same works as `gforth fibi 10`. `0` prints an empty line; `1` prints
+`0`.
+
+`fastfib.fs N` prints a single value, F(N):
 
 ```sh
-$ ./FastFibi 20
-0 1 1 2 3 5 8 13 21 34 55 89 144 233 377 610 987 1597 2584 4181
+$ ./fastfib.fs 100
+354224848179261915075
 ```
-
-```sh
-$ gforth fibi 5
-0 1 1 2 3
-```
-
-`0` prints an empty line. `1` prints `0`.
 
 ## Command line behavior
 
 | Input | Result |
 |---|---|
-| `./FastFibi 10` | ten terms, exit 0 |
-| `./FastFibi` | `usage: FastFibi N` on stderr, exit 2 |
-| `./FastFibi xyz` | `FastFibi: N must be a non-negative integer`, exit 2 |
-| `./FastFibi -3` | same error, exit 2 |
+| `./fibi 10` | ten terms, exit 0 |
+| `./fibi` | `usage: fibi N` on stderr, exit 2 |
+| `./fibi xyz` | `fibi: N must be a non-negative integer`, exit 2 |
+| `./fibi -3` | same error, exit 2 |
+
+`./fastfib.fs` follows the same rules, with `usage: fastfib N` and
+`fastfib: N must be a non-negative integer`.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
 plain decimal integers.
 
-## Which script
+## Design
 
-`fibi` keeps numbers in base 10^9 limbs and prints each limb with nine
-divisions. `FastFibi` keeps base 10^4 limbs and prints them from a 4-digit
-table built at load time, which is where its speed comes from. Measured on the
-machine these were written on:
+Both programs are thin clients of `bignum.fs`: value layout, limb arithmetic
+(add, subtract, compare, multiply), and decimal printing live there once.
+Each call allocates its value blocks on the heap and frees them on return, so
+a call cannot disturb another; nothing lives in globals except the Karatsuba
+threshold and the print table.
 
-| N | `fibi` | `FastFibi` |
+`bignum.fs` stores numbers as little-endian base 10^9 limbs after a two-cell
+header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
+
+- Printing pays a division loop for the top limb only, then three table
+  lookups per interior limb.
+- The product of two limbs, `(10^9-1)^2`, fits a 64-bit cell, so schoolbook
+  multiplication needs no double-cell product handling beyond that.
+
+`fibi` is the iterative add loop: it keeps two values and prints each one.
+`fastfib.fs` walks N's bits from the top with fast doubling:
+
+```text
+F(2k)   = F(k) * (2F(k+1) - F(k))
+F(2k+1) = F(k)^2 + F(k+1)^2
+```
+
+so it performs O(log N) big multiplications instead of O(N) big additions.
+Measured with `gforth` 0.7.3 on the machine these were written on:
+
+| N | `fibi` (first N terms) | `fastfib` (F(N) only) |
 |---|---|---|
-| 10,000 | 0.38 s | 0.16 s |
-| 20,000 | 1.53 s | 0.62 s |
-| 40,000 | 6.2 s | 2.59 s |
+| 10,000 | 0.11 s | 0.011 s |
+| 20,000 | 0.43 s | 0.014 s |
+| 40,000 | 1.7 s | 0.028 s |
+| 1,000,000 | — | 3.4 s |
 
-Both are arbitrary precision: at N = 40,000 the last term, F(39999), has 8,359
-digits. Neither uses global variables; each call allocates its state block and
-number buffers on the heap and frees them on return, so a call cannot disturb
-another.
+At N = 40,000 the last printed term, F(39999), has 8,359 digits; F(1,000,000)
+has 208,988.
+
+## Multiplication
+
+`bn-mul` uses schoolbook multiplication below 32 limbs and Karatsuba above
+(`bn-kara-threshold`). The measured crossover is around 40 limbs, about 360
+decimal digits; below that the split costs more than it saves. With
+`gforth` 0.7.3 on the same machine, one multiplication of two N-limb values:
+
+| limbs | schoolbook | Karatsuba |
+|---|---|---|
+| 1,024 | 47.5 ms | 15.4 ms |
+| 2,048 | 191.6 ms | 45.3 ms |
+
+The result block must be distinct from the operands and have room for
+`len a + len b` limbs. `bignum-test.fs` checks 100! against its known decimal
+and checks Karatsuba against schoolbook on pseudo-random operands at several
+sizes and imbalances.
+
+## Tests
+
+`bignum-test.fs` asserts formatting (zero, limb boundaries, zero-padded
+interior limbs), carries, borrows, comparisons, multiplication, operand
+aliasing, and F(100):
+
+```sh
+gforth bignum-test.fs
+```
+
+It prints `36 checks ok` and exits 0, or reports each failing check and exits
+1.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Use, copy, modify and redistribute freely; keep
+the copyright notice. No other condition.
 
 ## How the shebang works
 

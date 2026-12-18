@@ -1,81 +1,33 @@
 #! /opt/homebrew/bin/gforth
+require ./bignum.fs
+
 \ fibi — print the first N Fibonacci numbers, arbitrary precision.
 \ Usage: fibi N
+\
+\ Thin client of bignum.fs: the arithmetic and decimal formatting live
+\ there.  Each call owns its three value blocks and frees them on return.
 
-1000000000 constant radix
-
-0 constant #fa   1 constant #la
-2 constant #fb   3 constant #lb
-4 constant #fc   5 constant #lc
-6 constant #carry
-
-: limb@ ( addr i -- n ) cells + @ ;
-: limb! ( n addr i -- ) cells + ! ;
-: @f ( state n -- x ) cells + @ ;
-: !f ( x state n -- ) cells + ! ;
-
-\ cells needed for F(n-1): digits ~= n*0.208988
-: limbs ( n -- u ) 208988 * 1000000 / 2 + 9 / 3 + ;
-
-: buf ( u -- addr ) dup cells allocate throw dup rot cells erase ;
-
-: add ( s -- )                    \ fc := fa + fb, inside s
-  { s }
-  s #la @f  s #lb @f  max        ( lc )
-  dup s #lc !f                   ( lc )
-  0 s #carry !f                  ( lc )
-  dup 0 ?do
-    s #fa @f i limb@
-    s #fb @f i limb@ +
-    s #carry @f +
-    dup radix < if
-      0 s #carry !f
-    else
-      radix - 1 s #carry !f
-    then
-    s #fc @f i limb!
-  loop
-  s #carry @f if
-    s #carry @f  s #fc @f  s #lc @f limb!
-    1 s #lc @f +  s #lc !f
-  then
-  drop ;
-
-: bmove ( src dst len -- ) cells move ;
-
-: .chunk ( n -- ) s>d <# 9 0 ?do # loop #> type ;
-
-: .bignum ( addr len -- )
-  { addr len }
-  len 1- addr swap limb@ 0 u.r
-  len 1 ?do
-    len 1- i - addr swap limb@ .chunk
-  loop ;
+\ limbs needed for F(n-1): digits ~= n*0.208988, 9 digits per limb
+: fib-limbs ( n -- u ) 208988 * 1000000 / 9 / 3 + ;
 
 : fib ( n -- )
-  0 max
-  7 cells allocate throw        ( n s )
-  { n s }
-  n limbs
-  dup buf  s #fa !f
-  dup buf  s #fb !f
-  buf      s #fc !f
-  0 s #fa @f !   1 s #fb @f !
-  1 s #la !f     1 s #lb !f
+  0 0 0 0 { n cap fa fb fc }
+  n 0 max to n
+  n fib-limbs to cap
+  cap bn-alloc to fa
+  cap bn-alloc to fb
+  cap bn-alloc to fc
+  0 fa bn-set-u
+  1 fb bn-set-u
   n 0 ?do
     i if space then
-    s #fa @f s #la @f .bignum
-    s add
-    s #fb @f s #fa @f s #lb @f cells move
-    s #lb @f s #la !f
-    s #fc @f s #fb @f s #lc @f cells move
-    s #lc @f s #lb !f
+    fa bn.
+    fa fb fc bn-add
+    fb fa bn-copy
+    fc fb bn-copy
   loop
-  s #fa @f free throw
-  s #fb @f free throw
-  s #fc @f free throw
-  s free throw
-  cr ;
+  cr
+  fa bn-free  fb bn-free  fc bn-free ;
 
 : usage ( -- )
   s" usage: fibi N" stderr write-line drop
