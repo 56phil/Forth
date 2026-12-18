@@ -1,0 +1,110 @@
+#! /opt/homebrew/bin/gforth
+\ FastFibi — print the first N Fibonacci numbers, arbitrary precision.
+\ Usage: FastFibi N
+\
+\ Limbs hold 4 decimal digits (base 10000), so printing is a table
+\ lookup per limb instead of nine divisions. No variables: each call
+\ owns its heap state block.
+
+10000 constant radix
+
+0 constant #fa   1 constant #la
+2 constant #fb   3 constant #lb
+4 constant #fc   5 constant #lc
+6 constant #carry
+
+: limb@ ( addr i -- n ) cells + @ ;
+: limb! ( n addr i -- ) cells + ! ;
+: @f ( state n -- x ) cells + @ ;
+: !f ( x state n -- ) cells + ! ;
+
+\ cells needed for F(n-1): digits ~= n*0.208988, 4 digits per limb
+: limbs ( n -- u ) 52247 * 1000000 / 3 + ;
+
+: buf ( u -- addr ) dup cells allocate throw dup rot cells erase ;
+
+: add ( s -- )                    \ fc := fa + fb, inside s
+  { s }
+  s #la @f  s #lb @f  max        ( lc )
+  dup s #lc !f                   ( lc )
+  0 s #carry !f                  ( lc )
+  dup 0 ?do
+    s #fa @f i limb@
+    s #fb @f i limb@ +
+    s #carry @f +
+    dup radix < if
+      0 s #carry !f
+    else
+      radix - 1 s #carry !f
+    then
+    s #fc @f i limb!
+  loop
+  s #carry @f if
+    s #carry @f  s #fc @f  s #lc @f limb!
+    1 s #lc @f +  s #lc !f
+  then
+  drop ;
+
+: release ( s -- )
+  dup #fa @f free throw
+  dup #fb @f free throw
+  dup #fc @f free throw
+  free throw ;
+
+\ four-character decimal forms of 0..9999, built once at load time
+create dig4 40000 allot
+: build-digits ( -- )
+  10000 0 ?do
+    i s>d <# 4 0 ?do # loop #>
+    dig4 i 4 * + swap move
+  loop ;
+build-digits
+
+: .bignum ( addr len -- )
+  { addr len }
+  len 1- addr swap limb@ 0 u.r
+  len 1 ?do
+    addr len 1- i - limb@ 4 * dig4 + 4 type
+  loop ;
+
+: fib ( n -- )
+  0 max
+  7 cells allocate throw        ( n s )
+  { n s }
+  n limbs
+  dup buf  s #fa !f
+  dup buf  s #fb !f
+  buf      s #fc !f
+  0 s #fa @f !   1 s #fb @f !
+  1 s #la !f     1 s #lb !f
+  n 0 ?do
+    i if space then
+    s #fa @f s #la @f .bignum
+    s add
+    s #fb @f s #fa @f s #lb @f cells move
+    s #lb @f s #la !f
+    s #fc @f s #fb @f s #lc @f cells move
+    s #lc @f s #lb !f
+  loop
+  s release cr ;
+
+: usage ( -- )
+  s" usage: FastFibi N" stderr write-line drop
+  2 (bye) ;
+
+: fastfibi ( -- )
+  next-arg
+  dup 0= if 2drop usage then
+  s>number? 0= if
+    s" FastFibi: N must be a non-negative integer" stderr write-line drop
+    2 (bye)
+  then
+  drop
+  dup 0< if
+    s" FastFibi: N must be a non-negative integer" stderr write-line drop
+    2 (bye)
+  then
+  fib ;
+
+fastfibi
+bye
