@@ -328,64 +328,79 @@ build-dig3
   then
   r bn-trim ;
 
-\ Schoolbook long division, most significant limb first; the quotient
-\ digit is found by binary search.  Allocates rem and quot; the caller
+\ Schoolbook long division, most significant limb first.  Divisor and
+\ dividend are normalized by d = floor(radix/(b_top+1)) (Knuth D1), the
+\ quotient digit is estimated from the top two limbs of the running
+\ remainder and corrected (few steps, Knuth D3), and the remainder is
+\ divided back by d at the end.  Allocates rem and quot; the caller
 \ frees both.  b must be > 0.
 : bn-divmod ( a b -- rem quot )
-  { a b } 0 0 0 0 0 0 0 0 0 0 0 0 { la lb r q t j lo hi mid d i ab }
+  { a b } 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  { la lb lu ua vb r q t rem j s top top2 qhat d }
   b bn-len@ 0= if
     s" bn-divmod: division by zero" stderr write-line drop
     1 throw
   then
   a bn-len@ to la
   b bn-len@ to lb
-  0 to ab
-  la lb < if 1 to ab then
-  la lb = if a b bn-cmp 0< if 1 to ab then then
-  ab if
+  la lb < if
     la bn-alloc to q
     la bn-alloc to r
     a r bn-copy
-    r q
-  else
-    la lb - 1+ bn-alloc to q
-    lb 1+ bn-alloc to r
-    lb 2 + bn-alloc to t
-    la lb - 1+ q bn-len!
-    0 r bn-len!
-    la 1- to j
-    begin
-      j 0>=
-    while
-      r bn-len@ 0<> if
-        r bn-len@ 1- to i
-        begin i 0>= while
-          r i bn-limb@ r i 1+ bn-limb!
-          i 1- to i
-        repeat
-        r bn-len@ 1+ r bn-len!
+    r q exit
+  then
+  la lb = if a b bn-cmp 0< if
+        la bn-alloc to q
+        la bn-alloc to r
+        a r bn-copy
+        r q exit
       then
-      a j bn-limb@ r 0 bn-limb!
-      r bn-len@ 0= if
-        a j bn-limb@ 0<> if 1 r bn-len! then
-      then
-      0 to lo
-      bn-radix 1- to hi
-      begin lo hi < while
-        lo hi 1+ + 2/ to mid
-        mid b t bn-mul-cell
-        t r bn-cmp 0> 0= if mid to lo else mid 1- to hi then
+  then
+  b lb 1- bn-limb@ 1+ bn-radix swap / to d
+  la 2 + bn-alloc to ua
+  d a ua bn-mul-cell
+  lb 1 + bn-alloc to vb
+  d b vb bn-mul-cell
+  lb 1 + bn-alloc to r
+  lb 2 + bn-alloc to t
+  ua bn-len@ to lu
+  lu bn-alloc to q
+  lu q bn-len!
+  0 r bn-len!
+  lu 1- to j
+  begin j 0>= while
+    r bn-len@ 0<> if
+      r bn-len@ 1- to s
+      begin s 0>= while
+        r s bn-limb@ r s 1+ bn-limb!
+        s 1- to s
       repeat
-      lo to d
-      d b t bn-mul-cell
-      r t r bn-sub
-      j la lb - <= if d q j bn-limb! then
-      j 1- to j
+      r bn-len@ 1+ r bn-len!
+    then
+    ua j bn-limb@ r 0 bn-limb!
+    r bn-len@ 0= if
+      ua j bn-limb@ 0<> if 1 r bn-len! then
+    then
+    r vb bn-cmp 0< if 0 to qhat else
+      r bn-len@ lb > if r lb bn-limb@ else 0 then to top
+      r bn-len@ lb 1- > if r lb 1- bn-limb@ else 0 then to top2
+      top bn-radix * top2 + vb lb 1- bn-limb@ / to qhat
+      qhat bn-radix >= if bn-radix 1- to qhat then
+    then
+    begin
+      qhat vb t bn-mul-cell
+      t r bn-cmp 0>
+    while
+      qhat 1- to qhat
     repeat
-    r bn-trim q bn-trim
-    t bn-free
-    r q
-  then ;
+    r t r bn-sub
+    qhat q j bn-limb!
+    j 1- to j
+  repeat
+  q bn-trim
+  d r bn-divmod-u to rem drop
+  ua bn-free  vb bn-free  r bn-free  t bn-free
+  rem q ;
 
 \ Euclidean greatest common divisor.  Allocates g; the caller frees.
 : bn-gcd ( a b -- g )

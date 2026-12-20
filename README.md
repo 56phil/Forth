@@ -173,8 +173,8 @@ parses it with `s>bn` and calls `bn-mr-prime?`. That routine writes
 square-and-multiply (modular products from `modarith.fs`) and applies the
 strong-witness test. The twelve bases 2..37 are deterministic for
 `n < 3.3e24`; above that a `prime` verdict is a very strong probabilistic
-result. Timings on the same machine: a 39-digit Mersenne prime takes 0.23 s,
-100 digits 1.9 s, 157 digits 9.2 s.
+result. Timings on the same machine: a 39-digit Mersenne prime takes 0.034 s,
+100 digits 0.23 s, 157 digits 1.1 s.
 
 ## Multiplication
 
@@ -192,6 +192,17 @@ The result block must be distinct from the operands and have room for
 `len a + len b` limbs. `bignum-test.fs` checks 100! against its known decimal
 and checks Karatsuba against schoolbook on pseudo-random operands at several
 sizes and imbalances.
+
+## Division
+
+`bn-divmod` follows Knuth's Algorithm D in base 10^9. Both operands are first
+multiplied by `d = floor(10^9/(b_top+1))`, which raises the divisor's top limb
+to at least `10^9/2` (D1); the product cannot grow a limb because
+`d*b_top < 10^9`. Each quotient digit is estimated from the two limbs of the
+running remainder aligned with the divisor's top limb (D3), clamped to
+`10^9-1`, then corrected by comparing `qhat*v` against the remainder — at
+most two corrections. The remainder is divided back by `d` at the end, and
+all scratch blocks are freed before returning.
 
 ## Tests
 
