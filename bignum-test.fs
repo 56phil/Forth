@@ -1,5 +1,5 @@
 #! /opt/homebrew/bin/gforth
-require ./bignum.fs
+require ./miller-rabin.fs
 
 \ bignum-test.fs — assertions for bignum.fs arithmetic and formatting.
 \ Exit status 0 on success, 1 on any failure.
@@ -92,6 +92,39 @@ variable seed 12345 seed !
   chk a bn-cmp 0= check
   r b bn-cmp 0< check
   a bn-free b bn-free r bn-free q bn-free chk bn-free ;
+
+: modcheck ( sa su sn un ra ru -- )
+  { sa su sn un ra ru } 0 0 0 { a n r }
+  sa su s>bn to a
+  sn un s>bn to n
+  a n bn-mod to r
+  r ra ru b=
+  a bn-free n bn-free r bn-free ;
+
+\ xt is one of bn-mulmod / bn-addmod / bn-submod
+: binmodcheck ( xt sa su sb sv sn un ra ru -- )
+  { xt sa su sb sv sn un ra ru } 0 0 0 0 { a b n r }
+  sa su s>bn to a
+  sb sv s>bn to b
+  sn un s>bn to n
+  a b n xt execute to r
+  r ra ru b=
+  a bn-free b bn-free n bn-free r bn-free ;
+
+: expcheck ( sa su se ue sn un ra ru -- )
+  { sa su se ue sn un ra ru } 0 0 0 0 { a e n r }
+  sa su s>bn to a
+  se ue s>bn to e
+  sn un s>bn to n
+  a e n bn-modexp to r
+  r ra ru b=
+  a bn-free e bn-free n bn-free r bn-free ;
+
+: mrcheck ( sa su want -- )
+  { sa su want } 0 { n }
+  sa su s>bn to n
+  n bn-mr-prime? 0<> want 0<> = check
+  n bn-free ;
 
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
@@ -216,6 +249,31 @@ variable seed 12345 seed !
   41 57 divprop-check
   100 100 divprop-check
   129 97 divprop-check
+
+  \ modular arithmetic
+  s" 1000000000000000000" s" 1000000007" s" 49" modcheck
+  ['] bn-mulmod s" 123456789" s" 987654321" s" 1000000007" s" 259106859" binmodcheck
+  ['] bn-addmod s" 999999999" s" 999999999" s" 1000000007" s" 999999991" binmodcheck
+  ['] bn-submod s" 5" s" 7" s" 1000000007" s" 1000000005" binmodcheck
+  s" 2" s" 1000" s" 1000000007" s" 688423210" expcheck
+  s" 2" s" 0" s" 1000000007" s" 1" expcheck
+  s" 2" s" 1" s" 1000000007" s" 2" expcheck
+
+  \ Miller-Rabin, including Carmichael numbers
+  s" 0" 0 mrcheck
+  s" 1" 0 mrcheck
+  s" 2" -1 mrcheck
+  s" 3" -1 mrcheck
+  s" 4" 0 mrcheck
+  s" 9" 0 mrcheck
+  s" 25" 0 mrcheck
+  s" 97" -1 mrcheck
+  s" 561" 0 mrcheck
+  s" 1105" 0 mrcheck
+  s" 1729" 0 mrcheck
+  s" 41041" 0 mrcheck
+  s" 147573952589676412927" 0 mrcheck
+  s" 170141183460469231731687303715884105727" -1 mrcheck
 
   a bn-free  b bn-free  r bn-free
 

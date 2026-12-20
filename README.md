@@ -122,6 +122,12 @@ header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
 - The product of two limbs, `(10^9-1)^2`, fits a 64-bit cell, so schoolbook
   multiplication needs no double-cell product handling beyond that.
 
+Two reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
+`bn-mod`, `bn-addmod`, `bn-submod`, `bn-mulmod` and `bn-modexp`;
+`miller-rabin.fs` provides `bn-mr-prime?` (plus `bn-one?` and the round
+helper). Both are loaded with `require`, return fresh blocks the caller
+frees, and are shared by `isprime.fs` and `bignum-test.fs`.
+
 `fibi` is the iterative add loop: it keeps two values and prints each one.
 `fastfib.fs` walks N's bits from the top with fast doubling:
 
@@ -161,12 +167,14 @@ truncation; the result is divided back down and printed with the decimal
 point after the leading `3`. On the same machine, 1,000 decimal places take
 15 ms and 10,000 take 0.85 s.
 
-`isprime.fs` runs Miller-Rabin on the parsed bignum: write `n-1 = d*2^s`,
-then for each base `a` compute `a^d mod n` by square-and-multiply (modular
-products reduced with `bn-divmod`) and apply the strong-witness test. The
-twelve bases 2..37 are deterministic for `n < 3.3e24`; above that a `prime`
-verdict is a very strong probabilistic result. Timings on the same machine:
-a 39-digit Mersenne prime takes 0.23 s, 100 digits 1.9 s, 157 digits 9.2 s.
+`isprime.fs` is a thin client of `miller-rabin.fs`: it validates its argument,
+parses it with `s>bn` and calls `bn-mr-prime?`. That routine writes
+`n-1 = d*2^s`, then for each base `a` computes `a^d mod n` by
+square-and-multiply (modular products from `modarith.fs`) and applies the
+strong-witness test. The twelve bases 2..37 are deterministic for
+`n < 3.3e24`; above that a `prime` verdict is a very strong probabilistic
+result. Timings on the same machine: a 39-digit Mersenne prime takes 0.23 s,
+100 digits 1.9 s, 157 digits 9.2 s.
 
 ## Multiplication
 
@@ -191,13 +199,15 @@ sizes and imbalances.
 interior limbs), carries, borrows, comparisons, multiplication, operand
 aliasing, decimal parsing, shifts, division by a cell, full division (known
 values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
-pseudo-random operands), gcd, and F(100):
+pseudo-random operands), gcd, modular arithmetic (`bn-mod`, `bn-addmod`,
+`bn-submod`, `bn-mulmod`, `bn-modexp`), Miller-Rabin (including Carmichael
+numbers and a Mersenne prime), and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `77 checks ok` and exits 0, or reports each failing check and
+It prints `98 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
 ## License
