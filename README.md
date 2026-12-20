@@ -247,6 +247,16 @@ gforth bignum-test.fs
 It prints `111 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
+The demo programs have their own golden-output runner:
+
+```sh
+./run-tests.sh
+```
+
+It runs 47 cases across the seven programs: known outputs, large-output
+lengths (1000!, 1000 pi digits, the pi(10^6) prime count), and every
+usage/error path, checking stdout, exit status and the stderr message.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Use, copy, modify and redistribute freely; keep
