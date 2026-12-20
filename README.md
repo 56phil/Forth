@@ -1,15 +1,16 @@
 # Big-number demos in gforth
 
-Nine GNU Forth (gforth) programs over a shared arbitrary-precision
+Ten GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fib.fs` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
 every prime up to N, `pi.fs` prints pi to N decimal places, `isprime.fs`
 tests a decimal integer of any size for primality, `factor.fs` prints the
 prime factorization of a decimal integer, `rsa.fs` generates an RSA key and
-round-trips a message, and `ecm.fs` looks for a factor with Lenstra's
-elliptic-curve method. Everything here is Forth for gforth: each program
-starts with a shebang that runs gforth, and every example below is either
-`./program N` (the shebang execs gforth) or `gforth program N`.
+round-trips a message, `ecm.fs` looks for a factor with Lenstra's
+elliptic-curve method, and `pollard-p-1.fs` finds factors when p-1 is smooth.
+Everything here is Forth for gforth: each program starts with a shebang that
+runs gforth, and every example below is either `./program N` (the shebang
+execs gforth) or `gforth program N`.
 
 ## Requirements
 
@@ -110,6 +111,18 @@ $ ./ecm.fs 1000036000099 100 5000 40
 1000033
 ```
 
+`pollard-p-1.fs N [B1]` finds a factor when N has a prime factor p where
+p-1 is B1-smooth (all prime factors of p-1 are <= B1). The algorithm computes
+2^M mod N where M = lcm(1,2,...,B1), then takes gcd(result-1, N). It prints
+the factor or `none` when no factor is found:
+
+```sh
+$ ./pollard-p-1.fs 15 5
+3
+$ ./pollard-p-1.fs 561 10
+3
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -142,11 +155,16 @@ $ ./ecm.fs 1000036000099 100 5000 40
 | `./ecm.fs` | `usage: ecm N [B1 B2 CURVES]` on stderr, exit 2 |
 | `./ecm.fs 10` | `ecm: N must be an odd integer >= 15`, exit 2 |
 | `./ecm.fs 15 1 1 1` | `ecm: B1, B2, CURVES must be positive and B2 > B1`, exit 2 |
+| `./pollard-p-1.fs 15 5` | one factor, exit 0 |
+| `./pollard-p-1.fs 561 10` | one factor, exit 0 |
+| `./pollard-p-1.fs` | `usage: pollard-p-1 N [B1]` on stderr, exit 2 |
+| `./pollard-p-1.fs xyz` | `pollard-p-1: N must be an integer >= 2`, exit 2 |
+| `./pollard-p-1.fs 1` | same message, exit 2 |
 
 `./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs`,
-`./factor.fs`, `./rsa.fs` and `./ecm.fs` follow the same rules, with
-`usage: <program> N` and the matching `<program>: N must be a non-negative
-integer` message.
+`./factor.fs`, `./rsa.fs`, `./ecm.fs` and `./pollard-p-1.fs` follow the same
+rules, with `usage: <program> N` and the matching `<program>: N must be a
+non-negative integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
@@ -263,6 +281,16 @@ factor prints, otherwise `none`. It remains a correctness demo rather than
 a fast factorizer: `2^67-1` is out of reach at these sizes while rho splits
 it in 0.1 s.
 
+`pollard-p-1.fs` implements Pollard's p-1 factorization method: compute
+`2^M mod N` where `M = lcm(1,2,...,B1)`, then take `gcd(result-1, N)`. If
+`N` has a prime factor `p` where `p-1` is `B1`-smooth (all prime factors of
+`p-1` are ≤ `B1`), then `p-1` divides `M`, so `2^M ≡ 1 (mod p)` by Fermat's
+little theorem and the gcd reveals `p`. The lcm is computed by repeatedly
+multiplying by each integer from 2 to `B1` using `bn-mul-cell`. Default
+`B1` is 10000. The method complements `ecm.fs` (which finds smooth-2p+1
+factors) and `factor.fs` (trial division + Fermat + rho): it's fast for a
+specific class of primes where `p-1` is smooth.
+
 ## Multiplication
 
 `bn-mul` uses schoolbook multiplication below 32 limbs and Karatsuba above
@@ -318,10 +346,10 @@ The demo programs have their own golden-output runner:
 ./run-tests.sh
 ```
 
-It runs 60 cases across the nine programs: known outputs, large-output
+It runs 66 cases across the ten programs: known outputs, large-output
 lengths (1000!, 1000 pi digits, the pi(10^6) prime count), RSA round trips,
-and every usage/error path, checking stdout, exit status and the stderr
-message.
+Pollard p-1 factorization, and every usage/error path, checking stdout, exit
+status and the stderr message.
 
 ## License
 

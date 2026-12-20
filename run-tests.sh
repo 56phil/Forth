@@ -168,6 +168,14 @@ run_err "ecm usage" "usage: ecm N [B1 B2 CURVES]" 2 ./ecm.fs
 run_err "ecm odd" "ecm: N must be an odd integer >= 15" 2 ./ecm.fs 10
 run_err "ecm args" "ecm: B1, B2, CURVES must be positive and B2 > B1" 2 ./ecm.fs 15 1 1 1
 
+# pollard-p-1.fs (finds factors when p-1 is smooth)
+run "p-1 15" "3" 0 ./pollard-p-1.fs 15 5
+run "p-1 21" "3" 0 ./pollard-p-1.fs 21 5
+run "p-1 561" "3" 0 ./pollard-p-1.fs 561 10
+run_err "p-1 usage" "usage: pollard-p-1 N [B1]" 2 ./pollard-p-1.fs
+run_err "p-1 junk" "pollard-p-1: N must be an integer >= 2" 2 ./pollard-p-1.fs xyz
+run_err "p-1 one" "pollard-p-1: N must be an integer >= 2" 2 ./pollard-p-1.fs 1
+
 printf '%d tests passed\n' "$pass"
 if [ "$fail" -ne 0 ]; then
   printf '%d failed\n' "$fail"
