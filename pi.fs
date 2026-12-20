@@ -23,7 +23,7 @@ require ./bignum.fs
 
 \ floor(S*arctan(1/x)) for cell x, using cap limbs; allocates the result
 : arctan-inv ( x s cap -- sum )
-  { x s cap } 0 0 0 0 0 0 0 0 { p q sum t x2 d k }
+  { x s cap } 0 0 0 0 0 0 0 { p q sum t x2 d k }
   x s bn-divmod-u to q drop
   q to p
   cap bn-alloc to sum

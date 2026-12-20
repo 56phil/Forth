@@ -1,11 +1,12 @@
-# Fibonacci, factorials, primes, pi and primality in gforth
+# Fibonacci, factorials, primes, pi, primality and factorization in gforth
 
-Six GNU Forth (gforth) programs over a shared arbitrary-precision
+Seven GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
-every prime up to N, `pi.fs` prints pi to N decimal places, and `isprime.fs`
-tests a decimal integer of any size for primality. Everything here is Forth
-for gforth: each program starts with a shebang that runs gforth, and every
+every prime up to N, `pi.fs` prints pi to N decimal places, `isprime.fs`
+tests a decimal integer of any size for primality, and `factor.fs` prints
+the prime factorization of a decimal integer. Everything here is Forth for
+gforth: each program starts with a shebang that runs gforth, and every
 example below is either `./program N` (the shebang execs gforth) or
 `gforth program N`.
 
@@ -21,7 +22,7 @@ example below is either `./program N` (the shebang execs gforth) or
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The six programs and `bignum-test.fs` are executable (`chmod +x` is already
+The seven programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -74,6 +75,15 @@ $ ./isprime.fs 147573952589676412927
 composite
 ```
 
+`factor.fs N` prints the prime factorization of N, for N >= 2:
+
+```sh
+$ ./factor.fs 360
+360 = 2^3 * 3^2 * 5
+$ ./factor.fs 147573952589676412927
+147573952589676412927 = 193707721 * 761838257287
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -95,10 +105,13 @@ composite
 | `./isprime.fs 91` | `composite`, exit 0 |
 | `./isprime.fs` | `usage: isprime N` on stderr, exit 2 |
 | `./isprime.fs xyz` | `isprime: N must be a non-negative integer`, exit 2 |
+| `./factor.fs 360` | `360 = 2^3 * 3^2 * 5`, exit 0 |
+| `./factor.fs 1` | `factor: N must be an integer >= 2`, exit 2 |
+| `./factor.fs xyz` | same message, exit 2 |
 
-`./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs` and `./isprime.fs`
-follow the same rules, with `usage: <program> N` and the matching
-`<program>: N must be a non-negative integer` message.
+`./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs` and
+`./factor.fs` follow the same rules, with `usage: <program> N` and the
+matching `<program>: N must be a non-negative integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
@@ -175,6 +188,15 @@ strong-witness test. The twelve bases 2..37 are deterministic for
 `n < 3.3e24`; above that a `prime` verdict is a very strong probabilistic
 result. Timings on the same machine: a 39-digit Mersenne prime takes 0.034 s,
 100 digits 0.23 s, 157 digits 1.1 s.
+
+`factor.fs` trial-divides by every prime below 100000, then runs Floyd's rho
+on the cofactor, accumulating products of `|x-y|` and taking one `bn-gcd` per
+128 steps. It recurses while `bn-mr-prime?` reports the cofactor composite.
+The random `c` and `x0` come from a cell LCG seeded from N; a cycle collapse
+or a batch gcd equal to N aborts the attempt and retries with fresh values
+(20 attempts). Factors are sorted with `bn-cmp` and grouped into exponents.
+On the same machine, a 1e12 semiprime splits in 0.017 s and 2^67−1 in
+0.083 s.
 
 ## Multiplication
 

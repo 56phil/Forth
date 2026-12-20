@@ -82,7 +82,7 @@ variable seed 12345 seed !
 
 \ a = q*b + r and 0 <= r < b for pseudo-random operands
 : divprop-check ( n1 n2 -- )
-  { n1 n2 } 0 0 0 0 0 0 { a b r q chk }
+  { n1 n2 } 0 0 0 0 0 { a b r q chk }
   n1 rnd-bn dup to a bn-trim
   n2 rnd-bn dup to b bn-trim
   a b bn-divmod to q to r

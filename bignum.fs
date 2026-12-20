@@ -404,7 +404,7 @@ build-dig3
 
 \ Euclidean greatest common divisor.  Allocates g; the caller frees.
 : bn-gcd ( a b -- g )
-  { a b } 0 0 0 { g h r q }
+  { a b } 0 0 0 0 { g h r q }
   a bn-len@ bn-alloc to g
   a g bn-copy
   b bn-len@ 0= if
