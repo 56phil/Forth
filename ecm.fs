@@ -176,31 +176,72 @@ require ./random.fs
   q free throw
   x z ;
 
-\ stage 2: product of Z over q*(x:z) for primes b1 < q <= b2, one gcd
+64 constant brent-half
+128 constant brent-d
+
+: free-baby ( tab -- )
+  { t } brent-half 1+ 1 ?do
+    t i 2* cells + @ bn-free
+    t i 2* 1+ cells + @ bn-free
+  loop
+  t free throw ;
+
+\ stage 2: Brent-Suyama BSGS.  For each prime q in (b1,b2], write
+\ q = m*D +/- j and test the x-coordinate equality [mD]Q = +/-[j]Q
+\ through the cross products of the baby steps [j]Q and the giant
+\ steps [mD]Q; products accumulate mod n and a gcd runs every 64 steps.
 : ecm-stage2 ( x z a24 n b1 b2 -- d )
-  { x z a24 n b1 b2 } 0 0 0 0 0 0 { q acc g rx rz p }
+  { x z a24 n b1 b2 } 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  { q acc g gx gz dx dz tab m c1 c2 c j gm }
   b2 sieve-flags to q
   1 bn-alloc to acc
   1 acc bn-set-u
+  x z brent-d a24 n pt-mul to dz to dx
+  brent-half 2* 2 + cells allocate throw to tab
+  brent-half 1+ 1 ?do
+    x z i a24 n pt-mul to c2 to c1
+    c1 tab i 2* cells + !
+    c2 tab i 2* 1+ cells + !
+  loop
+  -1 to gm
+  -1 to m
   2
   begin dup b2 <= while
     dup q + c@ if
       dup b1 > if
-        dup to p
-        x z p a24 n pt-mul to rz to rx
-        acc rz n bn-mulmod to g
+        dup brent-half + brent-d / to m
+        dup m brent-d * - abs to j
+        m gm <> if
+          gx 0<> if gx bn-free gz bn-free then
+          m 0= if
+            1 cell-bn to gx
+            1 bn-alloc to gz
+          else
+            dx dz m a24 n pt-mul to gz to gx
+          then
+          m to gm
+        then
+        gx tab j 2* cells + @ n bn-mulmod to c1
+        tab j 2* 1+ cells + @ gz n bn-mulmod to c2
+        c1 c2 n bn-submod to c
+        acc c n bn-mulmod to g
         acc bn-free  g to acc
-        rx bn-free  rz bn-free
+        c1 bn-free  c2 bn-free  c bn-free
       then
     then
-    dup 63 and 0= if
+    dup 127 and 0= if
       acc n bn-gcd to g
       g bn-one? 0= if
         g n bn-cmp 0<> if
-          q free throw  acc bn-free  x bn-free  z bn-free
+          q free throw  tab free-baby  acc bn-free
+          gx 0<> if gx bn-free gz bn-free then
+          dx bn-free  dz bn-free  x bn-free  z bn-free
           g exit
         then
-        g bn-free  q free throw  acc bn-free  x bn-free  z bn-free
+        g bn-free
+        q free throw  tab free-baby  acc bn-free
+        gx 0<> if gx bn-free gz bn-free then
+        dx bn-free  dz bn-free  x bn-free  z bn-free
         0 bn-alloc exit
       then
       g bn-free
@@ -209,7 +250,9 @@ require ./random.fs
   repeat
   drop
   acc n bn-gcd to g
-  q free throw  acc bn-free  x bn-free  z bn-free
+  q free throw  tab free-baby  acc bn-free
+  gx 0<> if gx bn-free gz bn-free then
+  dx bn-free  dz bn-free  x bn-free  z bn-free
   g bn-one? if g bn-free 0 bn-alloc exit then
   g n bn-cmp 0= if g bn-free 0 bn-alloc exit then
   g ;

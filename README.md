@@ -106,8 +106,8 @@ defaults are B1 = 2000, B2 = 20000, 20 curves, and it prints `none` when
 the bounds are too small:
 
 ```sh
-$ ./ecm.fs 1000036000099 1000 2000 20
-1000003
+$ ./ecm.fs 1000036000099 100 5000 40
+1000033
 ```
 
 ## Command line behavior
@@ -138,7 +138,7 @@ $ ./ecm.fs 1000036000099 1000 2000 20
 | `./rsa.fs` | `usage: rsa BITS MESSAGE` on stderr, exit 2 |
 | `./rsa.fs 16 5` | `rsa: BITS must be an integer >= 32`, exit 2 |
 | `./rsa.fs 64 xyz` | `rsa: MESSAGE must be a non-negative integer`, exit 2 |
-| `./ecm.fs 1000036000099 1000 2000 20` | one factor, exit 0 |
+| `./ecm.fs 1000036000099 100 5000 40` | one factor, exit 0 |
 | `./ecm.fs` | `usage: ecm N [B1 B2 CURVES]` on stderr, exit 2 |
 | `./ecm.fs 10` | `ecm: N must be an odd integer >= 15`, exit 2 |
 | `./ecm.fs 15 1 1 1` | `ecm: B1, B2, CURVES must be positive and B2 > B1`, exit 2 |
@@ -254,12 +254,14 @@ from the clock and there is no padding: demo only, never for real secrets.
 `ecm.fs` runs Lenstra's algorithm on odd N: a random sigma (seeded from N)
 defines a Montgomery curve and point through Suyama's parametrization.
 Stage 1 multiplies the point by every prime power up to B1 and tests
-`gcd(Z, N)`. Stage 2 then multiplies the same point by every prime in
-(B1, B2], accumulates the product of the Z coordinates modulo N, and takes
-one `bn-gcd` per 64 primes. Defaults are B1 = 2000, B2 = 20000 and 20
-curves; a proper factor prints, otherwise `none`. It remains a correctness
-demo rather than a fast factorizer: `2^67-1` is out of reach at these sizes
-while rho splits it in 0.1 s.
+`gcd(Z, N)`. Stage 2 is Brent–Suyama baby-step/giant-step with D = 128:
+baby steps `[j]Q` for `j <= 64`, giant steps `[mD]Q` computed once per m,
+and for each prime `q = mD ± j` the cross product
+`X_m*Z_j - X_j*Z_m` is accumulated mod N, with one `bn-gcd` per 64
+candidates. Defaults are B1 = 2000, B2 = 20000 and 20 curves; a proper
+factor prints, otherwise `none`. It remains a correctness demo rather than
+a fast factorizer: `2^67-1` is out of reach at these sizes while rho splits
+it in 0.1 s.
 
 ## Multiplication
 
@@ -316,7 +318,7 @@ The demo programs have their own golden-output runner:
 ./run-tests.sh
 ```
 
-It runs 59 cases across the nine programs: known outputs, large-output
+It runs 60 cases across the nine programs: known outputs, large-output
 lengths (1000!, 1000 pi digits, the pi(10^6) prime count), RSA round trips,
 and every usage/error path, checking stdout, exit status and the stderr
 message.

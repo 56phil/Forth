@@ -161,8 +161,9 @@ run_err "rsa bits" "rsa: BITS must be an integer >= 32" 2 ./rsa.fs 16 5
 run_err "rsa message" "rsa: MESSAGE must be a non-negative integer" 2 ./rsa.fs 64 xyz
 run_err "rsa too big" "rsa: MESSAGE must be less than the modulus" 2 ./rsa.fs 32 10000000000
 
-# ecm.fs (seed comes from N, so this case is deterministic)
-run "ecm factor" "1000003" 0 ./ecm.fs 1000036000099 1000 2000 20
+# ecm.fs (seed comes from N, so these cases are deterministic)
+run "ecm stage1 only" "none" 0 ./ecm.fs 1000036000099 100 101 40
+run "ecm stage2 factor" "1000033" 0 ./ecm.fs 1000036000099 100 5000 40
 run_err "ecm usage" "usage: ecm N [B1 B2 CURVES]" 2 ./ecm.fs
 run_err "ecm odd" "ecm: N must be an odd integer >= 15" 2 ./ecm.fs 10
 run_err "ecm args" "ecm: B1, B2, CURVES must be positive and B2 > B1" 2 ./ecm.fs 15 1 1 1
