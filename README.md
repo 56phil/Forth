@@ -1,12 +1,13 @@
 # Big-number demos in gforth
 
-Eight GNU Forth (gforth) programs over a shared arbitrary-precision
+Nine GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
 every prime up to N, `pi.fs` prints pi to N decimal places, `isprime.fs`
 tests a decimal integer of any size for primality, `factor.fs` prints the
-prime factorization of a decimal integer, and `rsa.fs` generates an RSA key
-and round-trips a message. Everything here is Forth for gforth: each program
+prime factorization of a decimal integer, `rsa.fs` generates an RSA key and
+round-trips a message, and `ecm.fs` looks for a factor with Lenstra's
+elliptic-curve method. Everything here is Forth for gforth: each program
 starts with a shebang that runs gforth, and every example below is either
 `./program N` (the shebang execs gforth) or `gforth program N`.
 
@@ -22,7 +23,7 @@ starts with a shebang that runs gforth, and every example below is either
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The eight programs and `bignum-test.fs` are executable (`chmod +x` is already
+The nine programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -100,6 +101,14 @@ decrypted = 12345
 ok
 ```
 
+`ecm.fs N [B1 CURVES]` searches for a factor with stage-1 ECM; it prints
+`none` when the bounds are too small:
+
+```sh
+$ ./ecm.fs 1000036000099 3000 30
+1000033
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -128,10 +137,15 @@ ok
 | `./rsa.fs` | `usage: rsa BITS MESSAGE` on stderr, exit 2 |
 | `./rsa.fs 16 5` | `rsa: BITS must be an integer >= 32`, exit 2 |
 | `./rsa.fs 64 xyz` | `rsa: MESSAGE must be a non-negative integer`, exit 2 |
+| `./ecm.fs 1000036000099 3000 30` | one factor, exit 0 |
+| `./ecm.fs` | `usage: ecm N [B1 CURVES]` on stderr, exit 2 |
+| `./ecm.fs 10` | `ecm: N must be an odd integer >= 15`, exit 2 |
+| `./ecm.fs 15 1 1` | `ecm: B1 and CURVES must be positive integers`, exit 2 |
 
 `./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs`,
-`./factor.fs` and `./rsa.fs` follow the same rules, with `usage: <program>
-N` and the matching `<program>: N must be a non-negative integer` message.
+`./factor.fs`, `./rsa.fs` and `./ecm.fs` follow the same rules, with
+`usage: <program> N` and the matching `<program>: N must be a non-negative
+integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
@@ -236,6 +250,14 @@ with phi). The message is encrypted as `m^65537 mod n` and decrypted with
 recovers the message. A 256-bit key round-trips in 0.08 s. The seed comes
 from the clock and there is no padding: demo only, never for real secrets.
 
+`ecm.fs` runs stage 1 of Lenstra's algorithm on odd N: a random sigma
+(seeded from N) defines a Montgomery curve and point through Suyama's
+parametrization, every prime power up to B1 multiplies the point with an XZ
+Montgomery ladder, and `gcd(Z, N)` either yields a factor or the curve is
+retried. Defaults are B1 = 2000 and 20 curves; a proper factor prints,
+otherwise `none`. It is a correctness demo rather than a fast factorizer:
+2^67−1 is out of reach at these sizes while rho splits it in 0.1 s.
+
 ## Multiplication
 
 `bn-mul` uses schoolbook multiplication below 32 limbs and Karatsuba above
@@ -291,7 +313,7 @@ The demo programs have their own golden-output runner:
 ./run-tests.sh
 ```
 
-It runs 55 cases across the eight programs: known outputs, large-output
+It runs 59 cases across the nine programs: known outputs, large-output
 lengths (1000!, 1000 pi digits, the pi(10^6) prime count), RSA round trips,
 and every usage/error path, checking stdout, exit status and the stderr
 message.

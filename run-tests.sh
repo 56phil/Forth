@@ -161,6 +161,12 @@ run_err "rsa bits" "rsa: BITS must be an integer >= 32" 2 ./rsa.fs 16 5
 run_err "rsa message" "rsa: MESSAGE must be a non-negative integer" 2 ./rsa.fs 64 xyz
 run_err "rsa too big" "rsa: MESSAGE must be less than the modulus" 2 ./rsa.fs 32 10000000000
 
+# ecm.fs (seed comes from N, so this case is deterministic)
+run "ecm factor" "1000033" 0 ./ecm.fs 1000036000099 3000 30
+run_err "ecm usage" "usage: ecm N [B1 CURVES]" 2 ./ecm.fs
+run_err "ecm odd" "ecm: N must be an odd integer >= 15" 2 ./ecm.fs 10
+run_err "ecm args" "ecm: B1 and CURVES must be positive integers" 2 ./ecm.fs 15 1 1
+
 printf '%d tests passed\n' "$pass"
 if [ "$fail" -ne 0 ]; then
   printf '%d failed\n' "$fail"
