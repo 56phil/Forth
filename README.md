@@ -59,10 +59,11 @@ plain decimal integers.
 ## Design
 
 Both programs are thin clients of `bignum.fs`: value layout, limb arithmetic
-(add, subtract, compare, multiply), and decimal printing live there once.
-Each call allocates its value blocks on the heap and frees them on return, so
-a call cannot disturb another; nothing lives in globals except the Karatsuba
-threshold and the print table.
+(add, subtract, compare, multiply, shift), division (by a cell and full
+long division), gcd, decimal printing, and decimal parsing (`s>bn`) live
+there once. Each call allocates its value blocks on the heap and frees them
+on return, so a call cannot disturb another; nothing lives in globals except
+the Karatsuba threshold and the print table.
 
 `bignum.fs` stores numbers as little-endian base 10^9 limbs after a two-cell
 header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
@@ -114,14 +115,16 @@ sizes and imbalances.
 
 `bignum-test.fs` asserts formatting (zero, limb boundaries, zero-padded
 interior limbs), carries, borrows, comparisons, multiplication, operand
-aliasing, and F(100):
+aliasing, decimal parsing, shifts, division by a cell, full division (known
+values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
+pseudo-random operands), gcd, and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `36 checks ok` and exits 0, or reports each failing check and exits
-1.
+It prints `77 checks ok` and exits 0, or reports each failing check and
+exits 1.
 
 ## License
 
