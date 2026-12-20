@@ -383,6 +383,7 @@ build-dig3
       j 1- to j
     repeat
     r bn-trim q bn-trim
+    t bn-free
     r q
   then ;
 
