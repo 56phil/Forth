@@ -141,12 +141,12 @@ length through `s>bn`, so its argument is not limited to one cell.
 
 ## Design
 
-All three programs are thin clients of `bignum.fs`: value layout, limb
+The programs are thin clients of `bignum.fs`: value layout, limb
 arithmetic (add, subtract, compare, multiply, shift), division (by a cell and
-full long division), gcd, decimal printing, and decimal parsing (`s>bn`) live
-there once. Each call allocates its value blocks on the heap and frees them
-on return, so a call cannot disturb another; nothing lives in globals except
-the Karatsuba threshold and the print table.
+full long division), integer square root, gcd, decimal printing, and decimal
+parsing (`s>bn`) live there once. Each call allocates its value blocks on the
+heap and frees them on return, so a call cannot disturb another; nothing
+lives in globals except the Karatsuba threshold and the print table.
 
 `bignum.fs` stores numbers as little-endian base 10^9 limbs after a two-cell
 header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
@@ -266,14 +266,15 @@ aliasing, decimal parsing, shifts, division by a cell, full division (known
 values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
 pseudo-random operands), gcd, modular arithmetic (`bn-mod`, `bn-addmod`,
 `bn-submod`, `bn-mulmod`, `bn-modexp`, `bn-modinv`), seeded random bignums
-(range, nonzero, reproducibility), Miller-Rabin (including Carmichael
+(range, nonzero, reproducibility), integer square roots (known values and
+`r^2 <= n < (r+1)^2` on random operands), Miller-Rabin (including Carmichael
 numbers and a Mersenne prime), and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `111 checks ok` and exits 0, or reports each failing check and
+It prints `133 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
 The demo programs have their own golden-output runner:

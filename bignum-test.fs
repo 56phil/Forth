@@ -151,6 +151,30 @@ variable seed 12345 seed !
   a r bn-cmp 0= check
   l bn-free a bn-free b bn-free r bn-free ;
 
+: sqrtcheck ( sa su ra ru -- )
+  { sa su ra ru } 0 0 { n r }
+  sa su s>bn to n
+  n bn-isqrt to r
+  r ra ru b=
+  n bn-free r bn-free ;
+
+: sqrtprop-check ( L -- )
+  { L } 0 0 0 0 0 0 0 { n r r2 rp rp2 one }
+  L rnd-bn dup to n bn-trim
+  n bn-isqrt to r
+  r @ 2* 2 + bn-alloc to r2
+  r r r2 bn-mul
+  r2 n bn-cmp 0<= check
+  r @ 2 + bn-alloc to rp
+  r rp bn-copy
+  1 bn-alloc to one
+  1 one bn-set-u
+  rp one rp bn-add
+  rp @ 2* 2 + bn-alloc to rp2
+  rp rp rp2 bn-mul
+  rp2 n bn-cmp 0> check
+  n bn-free r bn-free r2 bn-free rp bn-free rp2 bn-free one bn-free ;
+
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
 
@@ -295,6 +319,24 @@ variable seed 12345 seed !
 
   \ seeded random bignums: range, nonzero, deterministic from the seed
   s" 1000000007" rnd-check
+
+  \ integer square root: known values, then r^2 <= n < (r+1)^2
+  s" 0" s" 0" sqrtcheck
+  s" 1" s" 1" sqrtcheck
+  s" 2" s" 1" sqrtcheck
+  s" 99" s" 9" sqrtcheck
+  s" 100" s" 10" sqrtcheck
+  s" 170141183460469231731687303715884105727" s" 13043817825332782212" sqrtcheck
+  s" 10000000000000000000200000000000000000001" s" 100000000000000000001" sqrtcheck
+  s" 10000000000000000000200000000000000000000" s" 100000000000000000000" sqrtcheck
+  s" 10000000000000000000000000000000000000000" s" 100000000000000000000" sqrtcheck
+  s" 10000000000000000000000000000000000000001" s" 100000000000000000000" sqrtcheck
+  1 sqrtprop-check
+  2 sqrtprop-check
+  3 sqrtprop-check
+  10 sqrtprop-check
+  25 sqrtprop-check
+  60 sqrtprop-check
 
   \ Miller-Rabin, including Carmichael numbers
   s" 0" 0 mrcheck

@@ -404,6 +404,29 @@ build-dig3
   ua bn-free  vb bn-free  r bn-free  t bn-free
   rem q ;
 
+\ Floor integer square root, Newton's method from B^ceil(len/2) (an
+\ upper bound).  Allocates r; the caller frees it.
+: bn-isqrt ( n -- r )
+  { n } 0 0 0 0 0 0 { x y q rem t k }
+  n bn-len@ 0= if 0 bn-alloc exit then
+  n bn-len@ 1+ 2/ to k
+  k 1+ bn-alloc to x
+  1 x k bn-limb!
+  k 1+ x bn-len!
+  begin
+    n x bn-divmod to q to rem
+    rem bn-free
+    x @ q @ max 1 + bn-alloc to t
+    x q t bn-add
+    2 t bn-divmod-u to y drop
+    t bn-free  q bn-free
+    y x bn-cmp 0>= if
+      y bn-free
+      x exit
+    then
+    x bn-free  y to x
+  again ;
+
 \ Euclidean greatest common divisor.  Allocates g; the caller frees.
 : bn-gcd ( a b -- g )
   { a b } 0 0 0 0 { g h r q }
