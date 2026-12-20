@@ -53,6 +53,46 @@ variable seed 12345 seed !
   a bn-free  b bn-free  r1 bn-free  r2 bn-free
   32 to bn-kara-threshold ;
 
+\ parse two decimal numbers, divide, compare both results with the
+\ expected decimal strings
+: divcheck ( sa su sb sv ra ru qa qu -- )
+  { sa su sb sv ra ru qa qu } 0 0 0 0 { a b r q }
+  sa su s>bn to a
+  sb sv s>bn to b
+  a b bn-divmod to q to r
+  r ra ru b=
+  q qa qu b=
+  a bn-free b bn-free r bn-free q bn-free ;
+
+: divucheck ( sa su u rem qa qu -- )
+  { sa su u rem qa qu } 0 0 { a q }
+  sa su s>bn to a
+  u a bn-divmod-u to q
+  rem = check
+  q qa qu b=
+  a bn-free q bn-free ;
+
+: gcdcheck ( sa su sb sv ga gu -- )
+  { sa su sb sv ga gu } 0 0 0 { a b g }
+  sa su s>bn to a
+  sb sv s>bn to b
+  a b bn-gcd to g
+  g ga gu b=
+  a bn-free b bn-free g bn-free ;
+
+\ a = q*b + r and 0 <= r < b for pseudo-random operands
+: divprop-check ( n1 n2 -- )
+  { n1 n2 } 0 0 0 0 0 0 { a b r q chk }
+  n1 rnd-bn dup to a bn-trim
+  n2 rnd-bn dup to b bn-trim
+  a b bn-divmod to q to r
+  a @ b @ + 2 + bn-alloc to chk
+  q b chk bn-mul
+  chk r chk bn-add
+  chk a bn-cmp 0= check
+  r b bn-cmp 0< check
+  a bn-free b bn-free r bn-free q bn-free chk bn-free ;
+
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
 
@@ -138,6 +178,44 @@ variable seed 12345 seed !
     r b bn-copy
   loop
   a s" 354224848179261915075" b=
+
+  \ decimal input round-trips
+  s" 000123" s>bn dup s" 123" b= bn-free
+  s" 354224848179261915075" s>bn dup s" 354224848179261915075" b= bn-free
+
+  \ left shift
+  1 a bn-set-u 0 a bn-shl          a s" 1" b=
+  123 a bn-set-u 0 a bn-shl        a s" 123" b=
+  1 a bn-set-u 30 a bn-shl         a s" 1073741824" b=
+  5 a bn-set-u 30 a bn-shl         a s" 5368709120" b=
+  999999999 a bn-set-u 1 a bn-shl  a s" 1999999998" b=
+
+  \ division by a cell, u < bn-radix
+  s" 1000000000" 7 6 s" 142857142" divucheck
+  s" 1000000000000000000000" 7 6 s" 142857142857142857142" divucheck
+  s" 123456789" 999999999 123456789 s" 0" divucheck
+
+  \ full division: known values, a < b, a = b, multi-limb divisor
+  s" 12" s" 5" s" 2" s" 2" divcheck
+  s" 1000000000000000000" s" 1000000007" s" 49" s" 999999993" divcheck
+  s" 999999999999999999" s" 123456789" s" 87654402" s" 8100000073" divcheck
+  s" 5" s" 123456789012345678" s" 5" s" 0" divcheck
+  s" 999999999999999999" s" 999999999999999999" s" 0" s" 1" divcheck
+  s" 1000000000000000000000000000000" s" 7" s" 1" s" 142857142857142857142857142857" divcheck
+
+  \ gcd, including zero operands
+  s" 1000000000000000000" s" 6" s" 2" gcdcheck
+  s" 1071" s" 462" s" 21" gcdcheck
+  s" 123456789012345678" s" 0" s" 123456789012345678" gcdcheck
+  s" 0" s" 987654321098765432" s" 987654321098765432" gcdcheck
+
+  \ division invariants: a = q*b + r and r < b on random operands
+  2 2 divprop-check
+  3 7 divprop-check
+  40 40 divprop-check
+  41 57 divprop-check
+  100 100 divprop-check
+  129 97 divprop-check
 
   a bn-free  b bn-free  r bn-free
 

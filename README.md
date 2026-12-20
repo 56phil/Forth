@@ -1,9 +1,10 @@
-# Fibonacci in gforth
+# Fibonacci, factorials and primes in gforth
 
-Two GNU Forth (gforth) programs over a shared arbitrary-precision library:
-`fibi` prints the first N Fibonacci numbers, and `fastfib.fs` prints just
-F(N) by fast doubling. Everything here is Forth for gforth: each program
-starts with a shebang that runs gforth, and every example below is either
+Four GNU Forth (gforth) programs over a shared arbitrary-precision
+library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
+just F(N) by fast doubling, `factorial.fs` prints N!, and `primes.fs` prints
+every prime up to N. Everything here is Forth for gforth: each program starts
+with a shebang that runs gforth, and every example below is either
 `./program N` (the shebang execs gforth) or `gforth program N`.
 
 ## Requirements
@@ -18,7 +19,7 @@ starts with a shebang that runs gforth, and every example below is either
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The two programs and `bignum-test.fs` are executable (`chmod +x` is already
+The four programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -40,6 +41,20 @@ $ ./fastfib.fs 100
 354224848179261915075
 ```
 
+`factorial.fs N` prints N!. Both `0!` and `1!` print `1`:
+
+```sh
+$ ./factorial.fs 20
+2432902008176640000
+```
+
+`primes.fs N` prints every prime up to N on one line, space-separated:
+
+```sh
+$ ./primes.fs 30
+2 3 5 7 11 13 17 19 23 29
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -48,9 +63,16 @@ $ ./fastfib.fs 100
 | `./fibi` | `usage: fibi N` on stderr, exit 2 |
 | `./fibi xyz` | `fibi: N must be a non-negative integer`, exit 2 |
 | `./fibi -3` | same error, exit 2 |
+| `./factorial.fs 20` | one value, exit 0 |
+| `./factorial.fs` | `usage: factorial N` on stderr, exit 2 |
+| `./factorial.fs xyz` | `factorial: N must be a non-negative integer`, exit 2 |
+| `./primes.fs 30` | primes up to 30, exit 0 |
+| `./primes.fs` | `usage: primes N` on stderr, exit 2 |
+| `./primes.fs xyz` | `primes: N must be a non-negative integer`, exit 2 |
 
-`./fastfib.fs` follows the same rules, with `usage: fastfib N` and
-`fastfib: N must be a non-negative integer`.
+`./fastfib.fs`, `./factorial.fs` and `./primes.fs` follow the same rules, with
+`usage: <program> N` and the matching `<program>: N must be a non-negative
+integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
@@ -58,11 +80,12 @@ plain decimal integers.
 
 ## Design
 
-Both programs are thin clients of `bignum.fs`: value layout, limb arithmetic
-(add, subtract, compare, multiply), and decimal printing live there once.
-Each call allocates its value blocks on the heap and frees them on return, so
-a call cannot disturb another; nothing lives in globals except the Karatsuba
-threshold and the print table.
+All three programs are thin clients of `bignum.fs`: value layout, limb
+arithmetic (add, subtract, compare, multiply, shift), division (by a cell and
+full long division), gcd, decimal printing, and decimal parsing (`s>bn`) live
+there once. Each call allocates its value blocks on the heap and frees them
+on return, so a call cannot disturb another; nothing lives in globals except
+the Karatsuba threshold and the print table.
 
 `bignum.fs` stores numbers as little-endian base 10^9 limbs after a two-cell
 header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
@@ -93,6 +116,16 @@ Measured with `gforth` 0.7.3 on the machine these were written on:
 At N = 40,000 the last printed term, F(39999), has 8,359 digits; F(1,000,000)
 has 208,988.
 
+`factorial.fs` multiplies 1 through N into one accumulator. A factor that
+fits one limb is applied with `bn-mul-cell`; larger factors become bignums
+and go through `bn-mul`. On the same machine, 10,000! (35,660 digits) takes
+0.54 s and 20,000! (77,338 digits) takes 2.3 s.
+
+`primes.fs` is deliberately the one client that does not use `bignum.fs`: an
+Eratosthenes sieve needs one flag per candidate up to N, so the sieve is
+cell-sized and holds no big integers. It prints all primes up to 10,000,000
+in 0.48 s.
+
 ## Multiplication
 
 `bn-mul` uses schoolbook multiplication below 32 limbs and Karatsuba above
@@ -114,14 +147,16 @@ sizes and imbalances.
 
 `bignum-test.fs` asserts formatting (zero, limb boundaries, zero-padded
 interior limbs), carries, borrows, comparisons, multiplication, operand
-aliasing, and F(100):
+aliasing, decimal parsing, shifts, division by a cell, full division (known
+values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
+pseudo-random operands), gcd, and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `36 checks ok` and exits 0, or reports each failing check and exits
-1.
+It prints `77 checks ok` and exits 0, or reports each failing check and
+exits 1.
 
 ## License
 

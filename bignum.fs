@@ -10,12 +10,20 @@
 \   bn bn-zero ( -- )
 \   a b r bn-add ( -- )      a b r bn-sub ( -- )   a b bn-cmp ( -- n )
 \   a b r bn-mul ( -- )      bn dst bn>string ( -- u )   bn bn.
+\   s bn-shl ( -- )
+\   u bn bn-divmod-u ( -- rem quot )   a b bn-divmod ( -- rem quot )
+\   a b bn-gcd ( -- g )      addr u s>bn ( -- bn )
 \
 \ bn-add/bn-sub require r's cap >= max(len a, len b) + 1, respectively
 \ >= len a.  r may alias a or b.  bn-sub requires a >= b.
 \ bn-mul requires r distinct from a and b, cap >= len a + len b.
 \ bn-set-u needs cap for the limbs of u (at most 3 for a 64-bit cell).
 \ bn>string needs dst to hold len*9 bytes (1 byte for zero).
+\ bn-shl shifts in place by s bits (s <= 30); cap >= len + 2 required.
+\ bn-divmod-u needs u < bn-radix; it allocates quot.
+\ bn-divmod allocates rem and quot (caller frees both); b must be > 0.
+\ bn-gcd allocates g (caller frees).  s>bn parses u decimal digits
+\ (assumes 0..9) into a fresh bignum.
 \
 \ Printing uses a 3-digit table for interior limbs; only the top limb
 \ pays a division loop.
@@ -264,3 +272,171 @@ build-dig3
   bn buf bn>string to u
   buf u type
   buf free throw ;
+
+\ In-place left shift by s bits, s <= 30.  cap >= len + 2 required.
+: bn-shl ( s bn -- )
+  { s bn } 0 0 0 0 { sh c pos t }
+  1 s lshift to sh
+  0 to c
+  bn bn-len@ 0 ?do
+    bn i bn-limb@ sh * c + to t
+    t bn-radix / to c
+    t bn-radix mod bn i bn-limb!
+  loop
+  bn bn-len@ to pos
+  begin c 0<> while
+    c bn-radix mod bn pos bn-limb!
+    c bn-radix / to c
+    pos 1+ to pos
+  repeat
+  pos bn bn-len! ;
+
+\ Divide bn by u < bn-radix, most significant limb first.  rem is the
+\ cell remainder; quot is a fresh bignum the caller frees.
+: bn-divmod-u ( u bn -- rem quot )
+  { u bn } 0 0 0 0 { cur j la q }
+  bn bn-len@ to la
+  la bn-alloc to q
+  0 to cur
+  la 1- to j
+  begin
+    j 0>=
+  while
+    cur bn-radix * bn j bn-limb@ + to cur
+    cur u / q j bn-limb!
+    cur u mod to cur
+    j 1- to j
+  repeat
+  la q bn-len!
+  q bn-trim
+  cur q ;
+\ r = u * bn, u < bn-radix.  r cap >= len bn + 1.  Result trimmed.
+: bn-mul-cell ( u bn r -- )
+  { u bn r } 0 0 0 { c k t }
+  0 to c
+  bn bn-len@ 0 ?do
+    bn i bn-limb@ u * c + to t
+    t bn-radix mod r i bn-limb!
+    t bn-radix / to c
+  loop
+  bn bn-len@ to k
+  c 0<> if
+    c r k bn-limb!
+    k 1+ r bn-len!
+  else
+    k r bn-len!
+  then
+  r bn-trim ;
+
+\ Schoolbook long division, most significant limb first; the quotient
+\ digit is found by binary search.  Allocates rem and quot; the caller
+\ frees both.  b must be > 0.
+: bn-divmod ( a b -- rem quot )
+  { a b } 0 0 0 0 0 0 0 0 0 0 0 0 { la lb r q t j lo hi mid d i ab }
+  b bn-len@ 0= if
+    s" bn-divmod: division by zero" stderr write-line drop
+    1 throw
+  then
+  a bn-len@ to la
+  b bn-len@ to lb
+  0 to ab
+  la lb < if 1 to ab then
+  la lb = if a b bn-cmp 0< if 1 to ab then then
+  ab if
+    la bn-alloc to q
+    la bn-alloc to r
+    a r bn-copy
+    r q
+  else
+    la lb - 1+ bn-alloc to q
+    lb 1+ bn-alloc to r
+    lb 2 + bn-alloc to t
+    la lb - 1+ q bn-len!
+    0 r bn-len!
+    la 1- to j
+    begin
+      j 0>=
+    while
+      r bn-len@ 0<> if
+        r bn-len@ 1- to i
+        begin i 0>= while
+          r i bn-limb@ r i 1+ bn-limb!
+          i 1- to i
+        repeat
+        r bn-len@ 1+ r bn-len!
+      then
+      a j bn-limb@ r 0 bn-limb!
+      r bn-len@ 0= if
+        a j bn-limb@ 0<> if 1 r bn-len! then
+      then
+      0 to lo
+      bn-radix 1- to hi
+      begin lo hi < while
+        lo hi 1+ + 2/ to mid
+        mid b t bn-mul-cell
+        t r bn-cmp 0> 0= if mid to lo else mid 1- to hi then
+      repeat
+      lo to d
+      d b t bn-mul-cell
+      r t r bn-sub
+      j la lb - <= if d q j bn-limb! then
+      j 1- to j
+    repeat
+    r bn-trim q bn-trim
+    r q
+  then ;
+
+\ Euclidean greatest common divisor.  Allocates g; the caller frees.
+: bn-gcd ( a b -- g )
+  { a b } 0 0 0 { g h r q }
+  a bn-len@ bn-alloc to g
+  a g bn-copy
+  b bn-len@ 0= if
+    g
+  else
+    b bn-len@ bn-alloc to h
+    b h bn-copy
+    begin
+      h bn-len@ 0<>
+    while
+      g h bn-divmod to q to r
+      q bn-free
+      g bn-free
+      h to g
+      r to h
+    repeat
+    r bn-free
+    g
+  then ;
+
+\ Parse u decimal digits (assumes each in 0..9) into a fresh bignum.
+: s>bn ( addr u -- bn )
+  { a u } 0 0 0 0 0 0 0 { bn k c cv rbn cbn t }
+  u 8 + 9 / 2 + bn-alloc to bn
+  bn bn-zero
+  2 bn-alloc to rbn
+  1000000000 rbn bn-set-u
+  1 bn-alloc to cbn
+  0 to k
+  begin
+    u k >
+  while
+    k 0= if
+      u 9 mod 0= if 9 else u 9 mod then
+    else
+      9
+    then
+    to c
+    0 to cv
+    c 0 ?do
+      cv 10 * k a + c@ [char] 0 - + to cv
+      k 1+ to k
+    loop
+    cv cbn bn-set-u
+    bn bn-len@ 2 + bn-alloc to t
+    bn rbn t bn-mul
+    t cbn bn bn-add
+    t bn-free
+  repeat
+  rbn bn-free cbn bn-free
+  bn ;
