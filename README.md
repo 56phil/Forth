@@ -1,7 +1,7 @@
 # Big-number demos in gforth
 
 Nine GNU Forth (gforth) programs over a shared arbitrary-precision
-library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
+library: `fib.fs` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
 every prime up to N, `pi.fs` prints pi to N decimal places, `isprime.fs`
 tests a decimal integer of any size for primality, `factor.fs` prints the
@@ -28,14 +28,14 @@ applied in the repository).
 
 ## Usage
 
-`fibi N` prints F(0) through F(N-1):
+`fib.fs N` prints F(0) through F(N-1):
 
 ```sh
-$ ./fibi 10
+$ ./fib.fs 10
 0 1 1 2 3 5 8 13 21 34
 ```
 
-The same works as `gforth fibi 10`. `0` prints an empty line; `1` prints
+The same works as `gforth fib.fs 10`. `0` prints an empty line; `1` prints
 `0`.
 
 `fastfib.fs N` prints a single value, F(N):
@@ -101,22 +101,23 @@ decrypted = 12345
 ok
 ```
 
-`ecm.fs N [B1 CURVES]` searches for a factor with stage-1 ECM; it prints
-`none` when the bounds are too small:
+`ecm.fs N [B1 B2 CURVES]` searches for a factor with ECM (stage 1 and 2);
+defaults are B1 = 2000, B2 = 20000, 20 curves, and it prints `none` when
+the bounds are too small:
 
 ```sh
-$ ./ecm.fs 1000036000099 3000 30
-1000033
+$ ./ecm.fs 1000036000099 1000 2000 20
+1000003
 ```
 
 ## Command line behavior
 
 | Input | Result |
 |---|---|
-| `./fibi 10` | ten terms, exit 0 |
-| `./fibi` | `usage: fibi N` on stderr, exit 2 |
-| `./fibi xyz` | `fibi: N must be a non-negative integer`, exit 2 |
-| `./fibi -3` | same error, exit 2 |
+| `./fib.fs 10` | ten terms, exit 0 |
+| `./fib.fs` | `usage: fib.fs N` on stderr, exit 2 |
+| `./fib.fs xyz` | `fib.fs: N must be a non-negative integer`, exit 2 |
+| `./fib.fs -3` | same error, exit 2 |
 | `./factorial.fs 20` | one value, exit 0 |
 | `./factorial.fs` | `usage: factorial N` on stderr, exit 2 |
 | `./factorial.fs xyz` | `factorial: N must be a non-negative integer`, exit 2 |
@@ -137,10 +138,10 @@ $ ./ecm.fs 1000036000099 3000 30
 | `./rsa.fs` | `usage: rsa BITS MESSAGE` on stderr, exit 2 |
 | `./rsa.fs 16 5` | `rsa: BITS must be an integer >= 32`, exit 2 |
 | `./rsa.fs 64 xyz` | `rsa: MESSAGE must be a non-negative integer`, exit 2 |
-| `./ecm.fs 1000036000099 3000 30` | one factor, exit 0 |
-| `./ecm.fs` | `usage: ecm N [B1 CURVES]` on stderr, exit 2 |
+| `./ecm.fs 1000036000099 1000 2000 20` | one factor, exit 0 |
+| `./ecm.fs` | `usage: ecm N [B1 B2 CURVES]` on stderr, exit 2 |
 | `./ecm.fs 10` | `ecm: N must be an odd integer >= 15`, exit 2 |
-| `./ecm.fs 15 1 1` | `ecm: B1 and CURVES must be positive integers`, exit 2 |
+| `./ecm.fs 15 1 1 1` | `ecm: B1, B2, CURVES must be positive and B2 > B1`, exit 2 |
 
 `./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs`,
 `./factor.fs`, `./rsa.fs` and `./ecm.fs` follow the same rules, with
@@ -182,7 +183,7 @@ otherwise. They are loaded with `require`, return fresh blocks the caller
 frees, and are shared by `isprime.fs`, `factor.fs`, `rsa.fs` and
 `bignum-test.fs`.
 
-`fibi` is the iterative add loop: it keeps two values and prints each one.
+`fib.fs` is the iterative add loop: it keeps two values and prints each one.
 `fastfib.fs` walks N's bits from the top with fast doubling:
 
 ```text
@@ -193,7 +194,7 @@ F(2k+1) = F(k)^2 + F(k+1)^2
 so it performs O(log N) big multiplications instead of O(N) big additions.
 Measured with `gforth` 0.7.3 on the machine these were written on:
 
-| N | `fibi` (first N terms) | `fastfib` (F(N) only) |
+| N | `fib.fs` (first N terms) | `fastfib` (F(N) only) |
 |---|---|---|
 | 10,000 | 0.11 s | 0.011 s |
 | 20,000 | 0.43 s | 0.014 s |
@@ -250,13 +251,15 @@ with phi). The message is encrypted as `m^65537 mod n` and decrypted with
 recovers the message. A 256-bit key round-trips in 0.08 s. The seed comes
 from the clock and there is no padding: demo only, never for real secrets.
 
-`ecm.fs` runs stage 1 of Lenstra's algorithm on odd N: a random sigma
-(seeded from N) defines a Montgomery curve and point through Suyama's
-parametrization, every prime power up to B1 multiplies the point with an XZ
-Montgomery ladder, and `gcd(Z, N)` either yields a factor or the curve is
-retried. Defaults are B1 = 2000 and 20 curves; a proper factor prints,
-otherwise `none`. It is a correctness demo rather than a fast factorizer:
-2^67−1 is out of reach at these sizes while rho splits it in 0.1 s.
+`ecm.fs` runs Lenstra's algorithm on odd N: a random sigma (seeded from N)
+defines a Montgomery curve and point through Suyama's parametrization.
+Stage 1 multiplies the point by every prime power up to B1 and tests
+`gcd(Z, N)`. Stage 2 then multiplies the same point by every prime in
+(B1, B2], accumulates the product of the Z coordinates modulo N, and takes
+one `bn-gcd` per 64 primes. Defaults are B1 = 2000, B2 = 20000 and 20
+curves; a proper factor prints, otherwise `none`. It remains a correctness
+demo rather than a fast factorizer: `2^67-1` is out of reach at these sizes
+while rho splits it in 0.1 s.
 
 ## Multiplication
 

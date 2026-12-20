@@ -134,19 +134,18 @@ require ./random.fs
   r1x bn-free  r1z bn-free  px bn-free  pz bn-free
   r0x r0z ;
 
-\ stage 1: multiply (x:z) by every prime power <= b1; returns final Z,
-\ freeing the final X (and consuming the input point)
-: ecm-stage1 ( x z a24 n b1 -- zf )
-  { x z a24 n b1 } 0 0 0 0 0 { q p qpow nx nz }
-  b1 1+ allocate throw to q
-  q b1 1+ 1 fill
+\ primes up to limit as a byte flag array (caller frees)
+: sieve-flags ( limit -- flags )
+  { b2 } 0 { q }
+  b2 1+ allocate throw to q
+  q b2 1+ 1 fill
   0 q c!
   0 q 1+ c!
   2
-  begin dup dup * b1 <= while
+  begin dup dup * b2 <= while
     dup q + c@ if
       dup dup *
-      begin dup b1 <= while
+      begin dup b2 <= while
         dup q + 0 swap c!
         over +
       repeat
@@ -155,6 +154,12 @@ require ./random.fs
     1+
   repeat
   drop
+  q ;
+
+\ stage 1: multiply (x:z) by every prime power <= b1; returns the point
+: ecm-stage1 ( x z a24 n b1 -- x' z' )
+  { x z a24 n b1 } 0 0 0 0 0 { q p qpow nx nz }
+  b1 sieve-flags to q
   2
   begin dup b1 <= while
     dup q + c@ if
@@ -169,12 +174,49 @@ require ./random.fs
   repeat
   drop
   q free throw
-  x bn-free
-  z ;
+  x z ;
 
-\ one curve at stage 1; a proper factor or a zero-length block
-: ecm-curve ( n sigma b1 -- d )
-  { n sigma b1 } 0 0 0 0 0 0 0 { u v a24 x z zf g }
+\ stage 2: product of Z over q*(x:z) for primes b1 < q <= b2, one gcd
+: ecm-stage2 ( x z a24 n b1 b2 -- d )
+  { x z a24 n b1 b2 } 0 0 0 0 0 0 { q acc g rx rz p }
+  b2 sieve-flags to q
+  1 bn-alloc to acc
+  1 acc bn-set-u
+  2
+  begin dup b2 <= while
+    dup q + c@ if
+      dup b1 > if
+        dup to p
+        x z p a24 n pt-mul to rz to rx
+        acc rz n bn-mulmod to g
+        acc bn-free  g to acc
+        rx bn-free  rz bn-free
+      then
+    then
+    dup 63 and 0= if
+      acc n bn-gcd to g
+      g bn-one? 0= if
+        g n bn-cmp 0<> if
+          q free throw  acc bn-free  x bn-free  z bn-free
+          g exit
+        then
+        g bn-free  q free throw  acc bn-free  x bn-free  z bn-free
+        0 bn-alloc exit
+      then
+      g bn-free
+    then
+    1+
+  repeat
+  drop
+  acc n bn-gcd to g
+  q free throw  acc bn-free  x bn-free  z bn-free
+  g bn-one? if g bn-free 0 bn-alloc exit then
+  g n bn-cmp 0= if g bn-free 0 bn-alloc exit then
+  g ;
+
+\ one curve: stage 1 then stage 2; a proper factor or a zero-length block
+: ecm-curve ( n sigma b1 b2 -- d )
+  { n sigma b1 b2 } 0 0 0 0 0 0 0 { u v a24 x z g d }
   sigma n suyama-uv to v to u
   u n cube-mod to x
   v n cube-mod to z
@@ -183,23 +225,31 @@ require ./random.fs
     u bn-free  v bn-free  a24 bn-free  x bn-free  z bn-free
     0 bn-alloc exit
   then
-  x z a24 n b1 ecm-stage1 to zf
+  x z a24 n b1 ecm-stage1 to z to x
+  z n bn-gcd to g
+  g bn-one? 0= if
+    g n bn-cmp 0<> if
+      u bn-free  v bn-free  a24 bn-free  x bn-free  z bn-free
+      g exit
+    then
+    g bn-free
+    u bn-free  v bn-free  a24 bn-free  x bn-free  z bn-free
+    0 bn-alloc exit
+  then
+  g bn-free
+  x z a24 n b1 b2 ecm-stage2 to d
   u bn-free  v bn-free  a24 bn-free
-  zf n bn-gcd to g
-  zf bn-free
-  g bn-one? if g bn-free 0 bn-alloc exit then
-  g n bn-cmp 0= if g bn-free 0 bn-alloc exit then
-  g ;
+  d ;
 
-: ecm-find ( n b1 curves -- d )
-  { n b1 curves } 0 0 0 { sigma d c6 }
+: ecm-find ( n b1 b2 curves -- d )
+  { n b1 b2 curves } 0 0 0 { sigma d c6 }
   6 cell-bn to c6
   curves 0 ?do
     begin
       n bn-random to sigma
       sigma c6 bn-cmp 0>=
     until
-    n sigma b1 ecm-curve to d
+    n sigma b1 b2 ecm-curve to d
     sigma bn-free
     d bn-len@ 0<> if
       unloop c6 bn-free d exit
@@ -221,7 +271,7 @@ require ./random.fs
   ok ;
 
 : usage ( -- )
-  s" usage: ecm N [B1 CURVES]" stderr write-line drop
+  s" usage: ecm N [B1 B2 CURVES]" stderr write-line drop
   2 (bye) ;
 
 : bad-n ( -- )
@@ -229,12 +279,13 @@ require ./random.fs
   2 (bye) ;
 
 : bad-arg ( -- )
-  s" ecm: B1 and CURVES must be positive integers" stderr write-line drop
+  s" ecm: B1, B2, CURVES must be positive and B2 > B1" stderr write-line drop
   2 (bye) ;
 
 : main ( -- )
-  0 0 0 0 { n b1 curves d }
+  0 0 0 0 0 { n b1 b2 curves d }
   2000 to b1
+  20000 to b2
   20 to curves
   next-arg
   dup 0= if 2drop usage then
@@ -254,11 +305,16 @@ require ./random.fs
     next-arg dup 0= if 2drop usage then
     2dup digits? 0= if 2drop bad-arg then
     s>number? 0= if 2drop bad-arg then
+    drop dup b1 <= if bad-arg then
+    to b2
+    next-arg dup 0= if 2drop usage then
+    2dup digits? 0= if 2drop bad-arg then
+    s>number? 0= if 2drop bad-arg then
     drop dup 1 < if bad-arg then
     to curves
   then
   n 0 bn-limb@ rnd-seed!
-  n b1 curves ecm-find to d
+  n b1 b2 curves ecm-find to d
   d bn-len@ 0= if ." none" cr else d bn. cr then
   n bn-free d bn-free ;
 

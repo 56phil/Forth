@@ -88,12 +88,12 @@ run_match() {
   esac
 }
 
-# fibi
-run "fibi 0" "" 0 ./fibi 0
-run "fibi 1" "0" 0 ./fibi 1
-run "fibi 10" "0 1 1 2 3 5 8 13 21 34" 0 ./fibi 10
-run_err "fibi usage" "usage: fibi N" 2 ./fibi
-run_err "fibi negative" "fibi: N must be a non-negative integer" 2 ./fibi -3
+# fib.fs
+run "fib.fs 0" "" 0 ./fib.fs 0
+run "fib.fs 1" "0" 0 ./fib.fs 1
+run "fib.fs 10" "0 1 1 2 3 5 8 13 21 34" 0 ./fib.fs 10
+run_err "fib.fs usage" "usage: fib.fs N" 2 ./fib.fs
+run_err "fib.fs negative" "fib.fs: N must be a non-negative integer" 2 ./fib.fs -3
 
 # fastfib.fs
 run "fastfib 0" "0" 0 ./fastfib.fs 0
@@ -162,10 +162,10 @@ run_err "rsa message" "rsa: MESSAGE must be a non-negative integer" 2 ./rsa.fs 6
 run_err "rsa too big" "rsa: MESSAGE must be less than the modulus" 2 ./rsa.fs 32 10000000000
 
 # ecm.fs (seed comes from N, so this case is deterministic)
-run "ecm factor" "1000033" 0 ./ecm.fs 1000036000099 3000 30
-run_err "ecm usage" "usage: ecm N [B1 CURVES]" 2 ./ecm.fs
+run "ecm factor" "1000003" 0 ./ecm.fs 1000036000099 1000 2000 20
+run_err "ecm usage" "usage: ecm N [B1 B2 CURVES]" 2 ./ecm.fs
 run_err "ecm odd" "ecm: N must be an odd integer >= 15" 2 ./ecm.fs 10
-run_err "ecm args" "ecm: B1 and CURVES must be positive integers" 2 ./ecm.fs 15 1 1
+run_err "ecm args" "ecm: B1, B2, CURVES must be positive and B2 > B1" 2 ./ecm.fs 15 1 1 1
 
 printf '%d tests passed\n' "$pass"
 if [ "$fail" -ne 0 ]; then

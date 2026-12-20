@@ -1,8 +1,8 @@
 #! /opt/homebrew/bin/gforth
 require ./bignum.fs
 
-\ fibi — print the first N Fibonacci numbers, arbitrary precision.
-\ Usage: fibi N
+\ fib.fs — print the first N Fibonacci numbers, arbitrary precision.
+\ Usage: fib.fs N
 \
 \ Thin client of bignum.fs: the arithmetic and decimal formatting live
 \ there.  Each call owns its three value blocks and frees them on return.
@@ -30,22 +30,22 @@ require ./bignum.fs
   fa bn-free  fb bn-free  fc bn-free ;
 
 : usage ( -- )
-  s" usage: fibi N" stderr write-line drop
+  s" usage: fib.fs N" stderr write-line drop
   2 (bye) ;
 
-: fibi ( -- )
+: main ( -- )
   next-arg
   dup 0= if 2drop usage then
   s>number? 0= if
-    s" fibi: N must be a non-negative integer" stderr write-line drop
+    s" fib.fs: N must be a non-negative integer" stderr write-line drop
     2 (bye)
   then
   drop
   dup 0< if
-    s" fibi: N must be a non-negative integer" stderr write-line drop
+    s" fib.fs: N must be a non-negative integer" stderr write-line drop
     2 (bye)
   then
   fib ;
 
-fibi
+main
 bye
