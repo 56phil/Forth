@@ -5,11 +5,13 @@ require ./random.fs
 \ factor — print the prime factorization of a decimal integer >= 2.
 \ Usage: factor N
 \
-\ Trial division by every prime below 100000, then Floyd rho with a
-\ batched gcd on the remaining cofactor, recursing while the cofactor
-\ is composite per bn-mr-prime?.  Factors are sorted and grouped.
+\ Trial division by every prime below 100000, then a bounded Fermat
+\ split (close factors) or Floyd rho with a batched gcd, recursing
+\ while the cofactor is composite per bn-mr-prime?.  Factors are sorted
+\ and grouped.
 
 100000 constant trial-limit
+1000 constant fermat-limit
 4096 constant max-factors
 
 create facs max-factors cells allot
@@ -142,12 +144,60 @@ variable nfacs 0 nfacs !
     then
   again ;
 
+\ a Fermat split of odd composite n, or a zero-length block when no
+\ factor appears within fermat-limit steps (close factors split fast)
+: fermat-factor ( n -- d )
+  { n } 0 0 0 0 0 0 0 { a b b2 t d one i }
+  1 bn-alloc to one
+  1 one bn-set-u
+  n bn-isqrt to a
+  a @ 2* 2 + bn-alloc to t
+  a a t bn-mul
+  t n bn-cmp 0< if
+    a @ 1 + bn-alloc to d
+    a one d bn-add
+    a bn-free d to a
+  then
+  t bn-free
+  0 to i
+  begin
+    i fermat-limit <
+  while
+    a @ 2* 2 + bn-alloc to b2
+    a a b2 bn-mul
+    b2 n b2 bn-sub
+    b2 bn-isqrt to b
+    b @ 2* 2 + bn-alloc to t
+    b b t bn-mul
+    t b2 bn-cmp 0= if
+      a @ 1 + bn-alloc to d
+      a b d bn-sub
+      t bn-free  b bn-free  b2 bn-free
+      a bn-free  one bn-free
+      d exit
+    then
+    b bn-free  t bn-free  b2 bn-free
+    a @ 1 + bn-alloc to t
+    a one t bn-add
+    a bn-free  t to a
+    i 1+ to i
+  repeat
+  a bn-free  one bn-free
+  0 bn-alloc ;
+
+: find-factor ( n -- d )
+  { n } 0 { d }
+  n fermat-factor to d
+  d bn-len@ 0<> if d exit then
+  d bn-free
+  n rho-factor ;
+
 \ consumes n; appends its prime factors (with multiplicity) to the table
 : factor-into ( n -- )
   { n } 0 0 0 { d q r }
   n bn-one? if n bn-free exit then
   n bn-mr-prime? if n add-factor exit then
-  n rho-factor to d
+  n find-factor to d
   n d bn-divmod to q to r
   r bn-free
   n bn-free

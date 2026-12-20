@@ -213,14 +213,17 @@ strong-witness test. The twelve bases 2..37 are deterministic for
 result. Timings on the same machine: a 39-digit Mersenne prime takes 0.034 s,
 100 digits 0.23 s, 157 digits 1.1 s.
 
-`factor.fs` trial-divides by every prime below 100000, then runs Floyd's rho
-on the cofactor, accumulating products of `|x-y|` and taking one `bn-gcd` per
-128 steps. It recurses while `bn-mr-prime?` reports the cofactor composite.
-The random `c` and `x0` come from `random.fs`, seeded from N; a cycle
-collapse or a batch gcd equal to N aborts the attempt and retries with fresh
-values (20 attempts). Factors are sorted with `bn-cmp` and grouped into
-exponents. On the same machine, a 1e12 semiprime splits in 0.017 s and 2^67−1
-in 0.083 s.
+`factor.fs` trial-divides by every prime below 100000, then tries a bounded
+Fermat split: `a = ceil(sqrt(n))` advanced at most 1000 times, checking
+whether `a^2 - n` is a perfect square with `bn-isqrt`. Close factors split
+there; otherwise Floyd's rho runs on the cofactor, accumulating products of
+`|x-y|` and taking one `bn-gcd` per 128 steps. It recurses while
+`bn-mr-prime?` reports the cofactor composite. The random `c` and `x0` come
+from `random.fs`, seeded from N; a cycle collapse or a batch gcd equal to N
+aborts the attempt and retries with fresh values (20 attempts). Factors are
+sorted with `bn-cmp` and grouped into exponents. On the same machine, a 1e12
+semiprime splits in 0.017 s, 2^67−1 in 0.11 s, and 40-/60-digit semiprimes
+with close factors in 0.03 s / 0.04 s.
 
 `rsa.fs` draws two random odd candidates of `ceil(bits/2 * log10 2)` digits,
 tests each with `bn-mr-prime?`, forms `n = p*q` and `phi = (p-1)(q-1)`, and
@@ -283,7 +286,7 @@ The demo programs have their own golden-output runner:
 ./run-tests.sh
 ```
 
-It runs 54 cases across the eight programs: known outputs, large-output
+It runs 55 cases across the eight programs: known outputs, large-output
 lengths (1000!, 1000 pi digits, the pi(10^6) prime count), RSA round trips,
 and every usage/error path, checking stdout, exit status and the stderr
 message.

@@ -144,6 +144,7 @@ run "factor 2" "2 = 2" 0 ./factor.fs 2
 run "factor 360" "360 = 2^3 * 3^2 * 5" 0 ./factor.fs 360
 run "factor 97" "97 = 97" 0 ./factor.fs 97
 run "factor 2^67-1" "147573952589676412927 = 193707721 * 761838257287" 0 ./factor.fs 147573952589676412927
+run "factor close 40" "10000000000000000016800000000000000005031 = 100000000000000000039 * 100000000000000000129" 0 ./factor.fs 10000000000000000016800000000000000005031
 run_err "factor 1" "factor: N must be an integer >= 2" 2 ./factor.fs 1
 run_err "factor usage" "usage: factor N" 2 ./factor.fs
 run_err "factor junk" "factor: N must be an integer >= 2" 2 ./factor.fs xyz
