@@ -156,13 +156,16 @@ header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
 - The product of two limbs, `(10^9-1)^2`, fits a 64-bit cell, so schoolbook
   multiplication needs no double-cell product handling beyond that.
 
-Three reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
+Four reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
 `bn-mod`, `bn-addmod`, `bn-submod`, `bn-mulmod`, `bn-modexp` and
 `bn-modinv` (extended Euclid with the Bezout coefficients reduced mod n);
 `miller-rabin.fs` provides `bn-mr-prime?` (plus the round helper);
 `random.fs` provides `rnd-seed!`, `bn-random-below` and `bn-random` from a
-seeded 31-bit LCG. They are loaded with `require`, return fresh blocks the
-caller frees, and are shared by `isprime.fs`, `factor.fs` and
+seeded 31-bit LCG; `mont.fs` provides `cell-inv` and `bn-mont-modexp`
+(Montgomery REDC in base 10^9). `bn-modexp` uses Montgomery when the modulus
+is odd and not a multiple of 5, and the plain square-and-multiply path
+otherwise. They are loaded with `require`, return fresh blocks the caller
+frees, and are shared by `isprime.fs`, `factor.fs`, `rsa.fs` and
 `bignum-test.fs`.
 
 `fibi` is the iterative add loop: it keeps two values and prints each one.
@@ -210,8 +213,8 @@ parses it with `s>bn` and calls `bn-mr-prime?`. That routine writes
 square-and-multiply (modular products from `modarith.fs`) and applies the
 strong-witness test. The twelve bases 2..37 are deterministic for
 `n < 3.3e24`; above that a `prime` verdict is a very strong probabilistic
-result. Timings on the same machine: a 39-digit Mersenne prime takes 0.034 s,
-100 digits 0.23 s, 157 digits 1.1 s.
+result. Timings on the same machine: a 39-digit Mersenne prime takes 0.020 s,
+100 digits 0.12 s, 157 digits 0.54 s.
 
 `factor.fs` trial-divides by every prime below 100000, then tries a bounded
 Fermat split: `a = ceil(sqrt(n))` advanced at most 1000 times, checking
@@ -230,8 +233,8 @@ tests each with `bn-mr-prime?`, forms `n = p*q` and `phi = (p-1)(q-1)`, and
 takes `d = bn-modinv(65537, phi)` (regenerating q while 65537 shares a factor
 with phi). The message is encrypted as `m^65537 mod n` and decrypted with
 `d`; every value is printed and the last line is `ok` when the round trip
-recovers the message. The seed comes from the clock and there is no padding:
-demo only, never for real secrets.
+recovers the message. A 256-bit key round-trips in 0.08 s. The seed comes
+from the clock and there is no padding: demo only, never for real secrets.
 
 ## Multiplication
 
@@ -270,14 +273,16 @@ values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
 pseudo-random operands), gcd, modular arithmetic (`bn-mod`, `bn-addmod`,
 `bn-submod`, `bn-mulmod`, `bn-modexp`, `bn-modinv`), seeded random bignums
 (range, nonzero, reproducibility), integer square roots (known values and
-`r^2 <= n < (r+1)^2` on random operands), Miller-Rabin (including Carmichael
-numbers and a Mersenne prime), and F(100):
+`r^2 <= n < (r+1)^2` on random operands), Montgomery-vs-plain exponentiation
+(both direct and through the dispatcher, on random odd moduli not divisible
+by 5), Miller-Rabin (including Carmichael numbers and a Mersenne prime), and
+F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `133 checks ok` and exits 0, or reports each failing check and
+It prints `160 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
 The demo programs have their own golden-output runner:

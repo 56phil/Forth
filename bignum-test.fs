@@ -159,7 +159,7 @@ variable seed 12345 seed !
   n bn-free r bn-free ;
 
 : sqrtprop-check ( L -- )
-  { L } 0 0 0 0 0 0 0 { n r r2 rp rp2 one }
+  { L } 0 0 0 0 0 0 { n r r2 rp rp2 one }
   L rnd-bn dup to n bn-trim
   n bn-isqrt to r
   r @ 2* 2 + bn-alloc to r2
@@ -174,6 +174,26 @@ variable seed 12345 seed !
   rp rp rp2 bn-mul
   rp2 n bn-cmp 0> check
   n bn-free r bn-free r2 bn-free rp bn-free rp2 bn-free one bn-free ;
+
+\ Montgomery path must agree with the plain path, and stay below n
+: montprop-check ( L -- )
+  { L } 0 0 0 0 0 0 { n a e r1 r2 r3 }
+  L rnd-bn dup to n bn-trim
+  n bn-len@ 0= if 7 n bn-set-u then
+  n 0 bn-limb@ 1 or n 0 bn-limb!
+  n 0 bn-limb@ 5 mod 0= if
+    n 0 bn-limb@ 2 + n 0 bn-limb!
+  then
+  n bn-random-below to a
+  1 bn-alloc to e
+  rnd-cell 10000 mod e bn-set-u
+  a e n bn-mont-modexp to r1
+  a e n bn-modexp-plain to r2
+  a e n bn-modexp to r3
+  r1 r2 bn-cmp 0= check
+  r3 r1 bn-cmp 0= check
+  r1 n bn-cmp 0< check
+  n bn-free a bn-free e bn-free r1 bn-free r2 bn-free r3 bn-free ;
 
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
@@ -307,6 +327,9 @@ variable seed 12345 seed !
   s" 2" s" 1000" s" 1000000007" s" 688423210" expcheck
   s" 2" s" 0" s" 1000000007" s" 1" expcheck
   s" 2" s" 1" s" 1000000007" s" 2" expcheck
+  s" 2" s" 10" s" 1000000005" s" 1024" expcheck
+  s" 3" s" 12345" s" 1000000008" s" 457313499" expcheck
+  s" 7" s" 5" s" 25" s" 7" expcheck
 
   \ modular inverse
   s" 3" s" 7" s" 5" invcheck
@@ -337,6 +360,16 @@ variable seed 12345 seed !
   10 sqrtprop-check
   25 sqrtprop-check
   60 sqrtprop-check
+
+  \ Montgomery vs plain on random odd moduli not divisible by 5
+  1 montprop-check
+  2 montprop-check
+  3 montprop-check
+  5 montprop-check
+  9 montprop-check
+  15 montprop-check
+  25 montprop-check
+  40 montprop-check
 
   \ Miller-Rabin, including Carmichael numbers
   s" 0" 0 mrcheck

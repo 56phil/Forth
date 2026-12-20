@@ -1,5 +1,6 @@
 #! /opt/homebrew/bin/gforth
 require ./bignum.fs
+require ./mont.fs
 
 \ Modular arithmetic on bignums.  Every routine returns a fresh value
 \ block (caller frees); the modulus must be > 0, and addmod/submod
@@ -42,7 +43,7 @@ require ./bignum.fs
   r ;
 
 \ r = base^exp mod n, by square-and-multiply over exp's low bits
-: bn-modexp ( base exp n -- r )
+: bn-modexp-plain ( base exp n -- r )
   { base exp n } 0 0 0 0 0 { e res b q r }
   exp bn-len@ 1+ bn-alloc to e
   exp e bn-copy
@@ -61,6 +62,13 @@ require ./bignum.fs
   repeat
   b bn-free  e bn-free
   res ;
+
+\ Montgomery needs gcd(n, radix) = 1: n odd and not a multiple of 5.
+: bn-modexp ( base exp n -- r )
+  { base exp n }
+  n 0 bn-limb@ 1 and
+  n 0 bn-limb@ 5 mod 0<> and
+  if base exp n bn-mont-modexp else base exp n bn-modexp-plain then ;
 
 \ x = a^-1 mod n with 0 <= x < n; a and n must be coprime.
 \ Extended Euclid with the coefficients kept reduced mod n.
