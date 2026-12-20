@@ -1,12 +1,13 @@
-# Fibonacci, factorials, primes and pi in gforth
+# Fibonacci, factorials, primes, pi and primality in gforth
 
-Five GNU Forth (gforth) programs over a shared arbitrary-precision
+Six GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
-every prime up to N, and `pi.fs` prints pi to N decimal places. Everything
-here is Forth for gforth: each program starts with a shebang that runs
-gforth, and every example below is either `./program N` (the shebang execs
-gforth) or `gforth program N`.
+every prime up to N, `pi.fs` prints pi to N decimal places, and `isprime.fs`
+tests a decimal integer of any size for primality. Everything here is Forth
+for gforth: each program starts with a shebang that runs gforth, and every
+example below is either `./program N` (the shebang execs gforth) or
+`gforth program N`.
 
 ## Requirements
 
@@ -20,7 +21,7 @@ gforth) or `gforth program N`.
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The five programs and `bignum-test.fs` are executable (`chmod +x` is already
+The six programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -63,6 +64,16 @@ $ ./pi.fs 50
 3.14159265358979323846264338327950288419716939937510
 ```
 
+`isprime.fs N` prints `prime` or `composite` for a decimal integer of any
+size:
+
+```sh
+$ ./isprime.fs 170141183460469231731687303715884105727
+prime
+$ ./isprime.fs 147573952589676412927
+composite
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -80,14 +91,19 @@ $ ./pi.fs 50
 | `./pi.fs 50` | one value, exit 0 |
 | `./pi.fs` | `usage: pi N` on stderr, exit 2 |
 | `./pi.fs xyz` | `pi: N must be a non-negative integer`, exit 2 |
+| `./isprime.fs 97` | `prime`, exit 0 |
+| `./isprime.fs 91` | `composite`, exit 0 |
+| `./isprime.fs` | `usage: isprime N` on stderr, exit 2 |
+| `./isprime.fs xyz` | `isprime: N must be a non-negative integer`, exit 2 |
 
-`./fastfib.fs`, `./factorial.fs`, `./primes.fs` and `./pi.fs` follow the same
-rules, with `usage: <program> N` and the matching `<program>: N must be a
-non-negative integer` message.
+`./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs` and `./isprime.fs`
+follow the same rules, with `usage: <program> N` and the matching
+`<program>: N must be a non-negative integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
-plain decimal integers.
+plain decimal integers. `isprime.fs` instead accepts a decimal string of any
+length through `s>bn`, so its argument is not limited to one cell.
 
 ## Design
 
@@ -144,6 +160,13 @@ cell divisors (`bn-divmod-u`). Fifteen guard digits absorb the per-term
 truncation; the result is divided back down and printed with the decimal
 point after the leading `3`. On the same machine, 1,000 decimal places take
 15 ms and 10,000 take 0.85 s.
+
+`isprime.fs` runs Miller-Rabin on the parsed bignum: write `n-1 = d*2^s`,
+then for each base `a` compute `a^d mod n` by square-and-multiply (modular
+products reduced with `bn-divmod`) and apply the strong-witness test. The
+twelve bases 2..37 are deterministic for `n < 3.3e24`; above that a `prime`
+verdict is a very strong probabilistic result. Timings on the same machine:
+a 39-digit Mersenne prime takes 0.23 s, 100 digits 1.9 s, 157 digits 9.2 s.
 
 ## Multiplication
 
