@@ -1,11 +1,12 @@
-# Fibonacci, factorials and primes in gforth
+# Fibonacci, factorials, primes and pi in gforth
 
-Four GNU Forth (gforth) programs over a shared arbitrary-precision
+Five GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
-just F(N) by fast doubling, `factorial.fs` prints N!, and `primes.fs` prints
-every prime up to N. Everything here is Forth for gforth: each program starts
-with a shebang that runs gforth, and every example below is either
-`./program N` (the shebang execs gforth) or `gforth program N`.
+just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
+every prime up to N, and `pi.fs` prints pi to N decimal places. Everything
+here is Forth for gforth: each program starts with a shebang that runs
+gforth, and every example below is either `./program N` (the shebang execs
+gforth) or `gforth program N`.
 
 ## Requirements
 
@@ -19,7 +20,7 @@ with a shebang that runs gforth, and every example below is either
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The four programs and `bignum-test.fs` are executable (`chmod +x` is already
+The five programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -55,6 +56,13 @@ $ ./primes.fs 30
 2 3 5 7 11 13 17 19 23 29
 ```
 
+`pi.fs N` prints pi to N decimal places, truncated:
+
+```sh
+$ ./pi.fs 50
+3.14159265358979323846264338327950288419716939937510
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -69,10 +77,13 @@ $ ./primes.fs 30
 | `./primes.fs 30` | primes up to 30, exit 0 |
 | `./primes.fs` | `usage: primes N` on stderr, exit 2 |
 | `./primes.fs xyz` | `primes: N must be a non-negative integer`, exit 2 |
+| `./pi.fs 50` | one value, exit 0 |
+| `./pi.fs` | `usage: pi N` on stderr, exit 2 |
+| `./pi.fs xyz` | `pi: N must be a non-negative integer`, exit 2 |
 
-`./fastfib.fs`, `./factorial.fs` and `./primes.fs` follow the same rules, with
-`usage: <program> N` and the matching `<program>: N must be a non-negative
-integer` message.
+`./fastfib.fs`, `./factorial.fs`, `./primes.fs` and `./pi.fs` follow the same
+rules, with `usage: <program> N` and the matching `<program>: N must be a
+non-negative integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
@@ -125,6 +136,14 @@ and go through `bn-mul`. On the same machine, 10,000! (35,660 digits) takes
 Eratosthenes sieve needs one flag per candidate up to N, so the sieve is
 cell-sized and holds no big integers. It prints all primes up to 10,000,000
 in 0.48 s.
+
+`pi.fs` uses Machin's formula in fixed point:
+`pi/4 = 4*arctan(1/5) - arctan(1/239)`. Each `arctan(1/x)` is a scaled
+series whose terms come from repeated division by `x^2` and `2k+1`, all by
+cell divisors (`bn-divmod-u`). Fifteen guard digits absorb the per-term
+truncation; the result is divided back down and printed with the decimal
+point after the leading `3`. On the same machine, 1,000 decimal places take
+15 ms and 10,000 take 0.85 s.
 
 ## Multiplication
 
