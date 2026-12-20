@@ -1,5 +1,6 @@
 #! /opt/homebrew/bin/gforth
 require ./miller-rabin.fs
+require ./random.fs
 
 \ factor — print the prime factorization of a decimal integer >= 2.
 \ Usage: factor N
@@ -13,24 +14,6 @@ require ./miller-rabin.fs
 
 create facs max-factors cells allot
 variable nfacs 0 nfacs !
-variable seed
-
-: rnd-cell ( -- u )
-  seed @ 1103515245 * 12345 + $7FFFFFFF and dup seed ! ;
-
-\ r in [1, limit-1]
-: bn-random ( limit -- r )
-  { limit } 0 0 { t r }
-  limit @ bn-alloc to t
-  limit @ 0 ?do
-    rnd-cell bn-radix mod t i bn-limb!
-  loop
-  limit @ t bn-len!
-  t bn-trim
-  t limit bn-mod to r
-  t bn-free
-  r bn-len@ 0= if r bn-free 1 bn-alloc to r 1 r bn-set-u then
-  r ;
 
 \ takes ownership of x
 : add-factor ( x -- )
@@ -240,7 +223,7 @@ variable firstf
     s" factor: N must be an integer >= 2" stderr write-line drop
     2 (bye)
   then
-  n 0 bn-limb@ seed !
+  n 0 bn-limb@ rnd-seed!
   n trial-divide to m
   m factor-into
   sort-factors

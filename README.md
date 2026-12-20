@@ -135,12 +135,14 @@ header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
 - The product of two limbs, `(10^9-1)^2`, fits a 64-bit cell, so schoolbook
   multiplication needs no double-cell product handling beyond that.
 
-Two reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
+Three reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
 `bn-mod`, `bn-addmod`, `bn-submod`, `bn-mulmod`, `bn-modexp` and
 `bn-modinv` (extended Euclid with the Bezout coefficients reduced mod n);
-`miller-rabin.fs` provides `bn-mr-prime?` (plus the round helper). Both are
-loaded with `require`, return fresh blocks the caller frees, and are shared
-by `isprime.fs`, `factor.fs` and `bignum-test.fs`.
+`miller-rabin.fs` provides `bn-mr-prime?` (plus the round helper);
+`random.fs` provides `rnd-seed!`, `bn-random-below` and `bn-random` from a
+seeded 31-bit LCG. They are loaded with `require`, return fresh blocks the
+caller frees, and are shared by `isprime.fs`, `factor.fs` and
+`bignum-test.fs`.
 
 `fibi` is the iterative add loop: it keeps two values and prints each one.
 `fastfib.fs` walks N's bits from the top with fast doubling:
@@ -193,11 +195,11 @@ result. Timings on the same machine: a 39-digit Mersenne prime takes 0.034 s,
 `factor.fs` trial-divides by every prime below 100000, then runs Floyd's rho
 on the cofactor, accumulating products of `|x-y|` and taking one `bn-gcd` per
 128 steps. It recurses while `bn-mr-prime?` reports the cofactor composite.
-The random `c` and `x0` come from a cell LCG seeded from N; a cycle collapse
-or a batch gcd equal to N aborts the attempt and retries with fresh values
-(20 attempts). Factors are sorted with `bn-cmp` and grouped into exponents.
-On the same machine, a 1e12 semiprime splits in 0.017 s and 2^67−1 in
-0.083 s.
+The random `c` and `x0` come from `random.fs`, seeded from N; a cycle
+collapse or a batch gcd equal to N aborts the attempt and retries with fresh
+values (20 attempts). Factors are sorted with `bn-cmp` and grouped into
+exponents. On the same machine, a 1e12 semiprime splits in 0.017 s and 2^67−1
+in 0.083 s.
 
 ## Multiplication
 
@@ -234,14 +236,15 @@ interior limbs), carries, borrows, comparisons, multiplication, operand
 aliasing, decimal parsing, shifts, division by a cell, full division (known
 values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
 pseudo-random operands), gcd, modular arithmetic (`bn-mod`, `bn-addmod`,
-`bn-submod`, `bn-mulmod`, `bn-modexp`, `bn-modinv`), Miller-Rabin
-(including Carmichael numbers and a Mersenne prime), and F(100):
+`bn-submod`, `bn-mulmod`, `bn-modexp`, `bn-modinv`), seeded random bignums
+(range, nonzero, reproducibility), Miller-Rabin (including Carmichael
+numbers and a Mersenne prime), and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `105 checks ok` and exits 0, or reports each failing check and
+It prints `111 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
 ## License

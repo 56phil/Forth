@@ -1,5 +1,6 @@
 #! /opt/homebrew/bin/gforth
 require ./miller-rabin.fs
+require ./random.fs
 
 \ bignum-test.fs — assertions for bignum.fs arithmetic and formatting.
 \ Exit status 0 on success, 1 on any failure.
@@ -133,6 +134,22 @@ variable seed 12345 seed !
   a n bn-modinv to x
   x ra ru b=
   a bn-free n bn-free x bn-free ;
+
+: rnd-check ( sl su -- )
+  { sl su } 0 0 0 0 { l a b r }
+  sl su s>bn to l
+  777 rnd-seed!
+  l bn-random to a
+  l bn-random to b
+  a bn-len@ 0<> check
+  a l bn-cmp 0< check
+  b bn-len@ 0<> check
+  b l bn-cmp 0< check
+  a b bn-cmp 0<> check
+  777 rnd-seed!
+  l bn-random to r
+  a r bn-cmp 0= check
+  l bn-free a bn-free b bn-free r bn-free ;
 
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
@@ -275,6 +292,9 @@ variable seed 12345 seed !
   s" 42" s" 1000000007" s" 23809524" invcheck
   s" 1000000000000000000" s" 1000000007" s" 448979595" invcheck
   s" 999999999" s" 1000000007" s" 875000006" invcheck
+
+  \ seeded random bignums: range, nonzero, deterministic from the seed
+  s" 1000000007" rnd-check
 
   \ Miller-Rabin, including Carmichael numbers
   s" 0" 0 mrcheck
