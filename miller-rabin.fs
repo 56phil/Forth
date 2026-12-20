@@ -5,9 +5,6 @@ require ./modarith.fs
 \ 2..37 is deterministic below 3.3e24; above that it is a very strong
 \ probabilistic result.
 
-: bn-one? ( x -- flag )
-  { x } x @ 1 = if x 0 bn-limb@ 1 = else 0 then ;
-
 create mr-bases 2 , 3 , 5 , 7 , 11 , 13 , 17 , 19 , 23 , 29 , 31 , 37 ,
 
 \ one strong-probable-prime round; true means the base does not refute n

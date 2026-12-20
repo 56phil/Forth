@@ -136,10 +136,11 @@ header (`len`, `cap`). Base 10^9 is the compromise that makes both ends cheap:
   multiplication needs no double-cell product handling beyond that.
 
 Two reusable modules sit on top of `bignum.fs`. `modarith.fs` provides
-`bn-mod`, `bn-addmod`, `bn-submod`, `bn-mulmod` and `bn-modexp`;
-`miller-rabin.fs` provides `bn-mr-prime?` (plus `bn-one?` and the round
-helper). Both are loaded with `require`, return fresh blocks the caller
-frees, and are shared by `isprime.fs` and `bignum-test.fs`.
+`bn-mod`, `bn-addmod`, `bn-submod`, `bn-mulmod`, `bn-modexp` and
+`bn-modinv` (extended Euclid with the Bezout coefficients reduced mod n);
+`miller-rabin.fs` provides `bn-mr-prime?` (plus the round helper). Both are
+loaded with `require`, return fresh blocks the caller frees, and are shared
+by `isprime.fs`, `factor.fs` and `bignum-test.fs`.
 
 `fibi` is the iterative add loop: it keeps two values and prints each one.
 `fastfib.fs` walks N's bits from the top with fast doubling:
@@ -233,14 +234,14 @@ interior limbs), carries, borrows, comparisons, multiplication, operand
 aliasing, decimal parsing, shifts, division by a cell, full division (known
 values, `a < b`, `a = b`, multi-limb divisors, and `a = q*b + r`, `r < b` on
 pseudo-random operands), gcd, modular arithmetic (`bn-mod`, `bn-addmod`,
-`bn-submod`, `bn-mulmod`, `bn-modexp`), Miller-Rabin (including Carmichael
-numbers and a Mersenne prime), and F(100):
+`bn-submod`, `bn-mulmod`, `bn-modexp`, `bn-modinv`), Miller-Rabin
+(including Carmichael numbers and a Mersenne prime), and F(100):
 
 ```sh
 gforth bignum-test.fs
 ```
 
-It prints `98 checks ok` and exits 0, or reports each failing check and
+It prints `105 checks ok` and exits 0, or reports each failing check and
 exits 1.
 
 ## License

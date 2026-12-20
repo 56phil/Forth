@@ -37,6 +37,8 @@
 : bn-cap@ ( bn -- u ) cell+ @ ;
 : bn-limb@ ( bn i -- u ) swap bn-limbs swap cells + @ ;
 : bn-limb! ( u bn i -- ) swap bn-limbs swap cells + ! ;
+: bn-one? ( bn -- flag )
+  { x } x @ 1 = if x 0 bn-limb@ 1 = else 0 then ;
 
 : bn-alloc ( cap -- bn )
   { cap } 0 { bn }

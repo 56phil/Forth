@@ -61,3 +61,31 @@ require ./bignum.fs
   repeat
   b bn-free  e bn-free
   res ;
+
+\ x = a^-1 mod n with 0 <= x < n; a and n must be coprime.
+\ Extended Euclid with the coefficients kept reduced mod n.
+: bn-modinv ( a n -- x )
+  { a n } 0 0 0 0 0 0 0 0 0 { r0 r1 s0 s1 q rem t u s }
+  n @ bn-alloc to r0
+  n r0 bn-copy
+  a n bn-mod to r1
+  1 bn-alloc to s0
+  1 bn-alloc to s1
+  1 s1 bn-set-u
+  begin r1 bn-len@ 0<> while
+    r0 r1 bn-divmod to q to rem
+    r0 bn-free  r1 to r0  rem to r1
+    q @ s1 @ * 1 + bn-alloc to t
+    q s1 t bn-mul
+    t n bn-mod to u
+    s0 u n bn-submod to s
+    t bn-free  u bn-free  q bn-free
+    s0 bn-free  s1 to s0  s to s1
+  repeat
+  r0 bn-one? 0= if
+    s" bn-modinv: operands are not coprime" stderr write-line drop
+    r0 bn-free r1 bn-free s0 bn-free s1 bn-free
+    1 throw
+  then
+  r0 bn-free  r1 bn-free  s1 bn-free
+  s0 ;

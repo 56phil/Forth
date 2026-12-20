@@ -126,6 +126,14 @@ variable seed 12345 seed !
   n bn-mr-prime? 0<> want 0<> = check
   n bn-free ;
 
+: invcheck ( sa su sn un ra ru -- )
+  { sa su sn un ra ru } 0 0 0 { a n x }
+  sa su s>bn to a
+  sn un s>bn to n
+  a n bn-modinv to x
+  x ra ru b=
+  a bn-free n bn-free x bn-free ;
+
 : tests ( -- )
   24 bn-alloc 24 bn-alloc 24 bn-alloc { a b r }
 
@@ -258,6 +266,15 @@ variable seed 12345 seed !
   s" 2" s" 1000" s" 1000000007" s" 688423210" expcheck
   s" 2" s" 0" s" 1000000007" s" 1" expcheck
   s" 2" s" 1" s" 1000000007" s" 2" expcheck
+
+  \ modular inverse
+  s" 3" s" 7" s" 5" invcheck
+  s" 2" s" 5" s" 3" invcheck
+  s" 2" s" 1000000007" s" 500000004" invcheck
+  s" 123456789" s" 1000000007" s" 18633540" invcheck
+  s" 42" s" 1000000007" s" 23809524" invcheck
+  s" 1000000000000000000" s" 1000000007" s" 448979595" invcheck
+  s" 999999999" s" 1000000007" s" 875000006" invcheck
 
   \ Miller-Rabin, including Carmichael numbers
   s" 0" 0 mrcheck
