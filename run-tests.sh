@@ -72,6 +72,22 @@ count_bytes() {
   fi
 }
 
+# run_match NAME EXPECTED_STDOUT_SUBSTRING EXPECTED_STATUS COMMAND...
+run_match() {
+  name=$1 want=$2 want_status=$3
+  shift 3
+  got=$("$@" 2>/dev/null)
+  status=$?
+  if [ "$status" -ne "$want_status" ]; then
+    fail_case "$name" "expected status $want_status, got $status"
+    return
+  fi
+  case "$got" in
+    *"$want"*) pass=$((pass + 1)) ;;
+    *) fail_case "$name" "expected stdout containing [$want]" "got [$got]" ;;
+  esac
+}
+
 # fibi
 run "fibi 0" "" 0 ./fibi 0
 run "fibi 1" "0" 0 ./fibi 1
@@ -134,6 +150,15 @@ run_err "factor junk" "factor: N must be an integer >= 2" 2 ./factor.fs xyz
 
 # shebang-free invocation of a program
 run "gforth pi.fs 10" "3.1415926535" 0 gforth pi.fs 10
+
+# rsa.fs (keys are random, so check the round trip only)
+run_match "rsa 64 roundtrip" "decrypted = 424242" 0 ./rsa.fs 64 424242
+run_match "rsa 64 ok" "ok" 0 ./rsa.fs 64 424242
+run_match "rsa 128 roundtrip" "decrypted = 999999999999" 0 ./rsa.fs 128 999999999999
+run_err "rsa usage" "usage: rsa BITS MESSAGE" 2 ./rsa.fs
+run_err "rsa bits" "rsa: BITS must be an integer >= 32" 2 ./rsa.fs 16 5
+run_err "rsa message" "rsa: MESSAGE must be a non-negative integer" 2 ./rsa.fs 64 xyz
+run_err "rsa too big" "rsa: MESSAGE must be less than the modulus" 2 ./rsa.fs 32 10000000000
 
 printf '%d tests passed\n' "$pass"
 if [ "$fail" -ne 0 ]; then

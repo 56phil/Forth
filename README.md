@@ -1,14 +1,14 @@
-# Fibonacci, factorials, primes, pi, primality and factorization in gforth
+# Big-number demos in gforth
 
-Seven GNU Forth (gforth) programs over a shared arbitrary-precision
+Eight GNU Forth (gforth) programs over a shared arbitrary-precision
 library: `fibi` prints the first N Fibonacci numbers, `fastfib.fs` prints
 just F(N) by fast doubling, `factorial.fs` prints N!, `primes.fs` prints
 every prime up to N, `pi.fs` prints pi to N decimal places, `isprime.fs`
-tests a decimal integer of any size for primality, and `factor.fs` prints
-the prime factorization of a decimal integer. Everything here is Forth for
-gforth: each program starts with a shebang that runs gforth, and every
-example below is either `./program N` (the shebang execs gforth) or
-`gforth program N`.
+tests a decimal integer of any size for primality, `factor.fs` prints the
+prime factorization of a decimal integer, and `rsa.fs` generates an RSA key
+and round-trips a message. Everything here is Forth for gforth: each program
+starts with a shebang that runs gforth, and every example below is either
+`./program N` (the shebang execs gforth) or `gforth program N`.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ example below is either `./program N` (the shebang execs gforth) or
   elsewhere, change that line or run the programs through the interpreter, as
   in the `gforth script N` examples.
 
-The seven programs and `bignum-test.fs` are executable (`chmod +x` is already
+The eight programs and `bignum-test.fs` are executable (`chmod +x` is already
 applied in the repository).
 
 ## Usage
@@ -84,6 +84,22 @@ $ ./factor.fs 147573952589676412927
 147573952589676412927 = 193707721 * 761838257287
 ```
 
+`rsa.fs BITS MESSAGE` generates a key of about BITS bits, encrypts MESSAGE
+with e = 65537 and decrypts it again (demo only: no padding, and the private
+exponent is printed):
+
+```sh
+$ ./rsa.fs 64 12345
+bits = 64
+e = 65537
+n = <random 20-digit modulus>
+d = <private exponent>
+message = 12345
+ciphertext = <...>
+decrypted = 12345
+ok
+```
+
 ## Command line behavior
 
 | Input | Result |
@@ -108,15 +124,20 @@ $ ./factor.fs 147573952589676412927
 | `./factor.fs 360` | `360 = 2^3 * 3^2 * 5`, exit 0 |
 | `./factor.fs 1` | `factor: N must be an integer >= 2`, exit 2 |
 | `./factor.fs xyz` | same message, exit 2 |
+| `./rsa.fs 64 12345` | key and round trip, exit 0 |
+| `./rsa.fs` | `usage: rsa BITS MESSAGE` on stderr, exit 2 |
+| `./rsa.fs 16 5` | `rsa: BITS must be an integer >= 32`, exit 2 |
+| `./rsa.fs 64 xyz` | `rsa: MESSAGE must be a non-negative integer`, exit 2 |
 
-`./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs` and
-`./factor.fs` follow the same rules, with `usage: <program> N` and the
-matching `<program>: N must be a non-negative integer` message.
+`./fastfib.fs`, `./factorial.fs`, `./primes.fs`, `./pi.fs`, `./isprime.fs`,
+`./factor.fs` and `./rsa.fs` follow the same rules, with `usage: <program>
+N` and the matching `<program>: N must be a non-negative integer` message.
 
 `N` is parsed with gforth's `s>number?`, which follows Forth number syntax. A
 `.` inside a number is the double-cell marker, so `3.5` is read as 35. Use
 plain decimal integers. `isprime.fs` instead accepts a decimal string of any
 length through `s>bn`, so its argument is not limited to one cell.
+`rsa.fs` parses BITS with `s>number?` and MESSAGE with `s>bn`.
 
 ## Design
 
@@ -201,6 +222,14 @@ values (20 attempts). Factors are sorted with `bn-cmp` and grouped into
 exponents. On the same machine, a 1e12 semiprime splits in 0.017 s and 2^67−1
 in 0.083 s.
 
+`rsa.fs` draws two random odd candidates of `ceil(bits/2 * log10 2)` digits,
+tests each with `bn-mr-prime?`, forms `n = p*q` and `phi = (p-1)(q-1)`, and
+takes `d = bn-modinv(65537, phi)` (regenerating q while 65537 shares a factor
+with phi). The message is encrypted as `m^65537 mod n` and decrypted with
+`d`; every value is printed and the last line is `ok` when the round trip
+recovers the message. The seed comes from the clock and there is no padding:
+demo only, never for real secrets.
+
 ## Multiplication
 
 `bn-mul` uses schoolbook multiplication below 32 limbs and Karatsuba above
@@ -253,9 +282,10 @@ The demo programs have their own golden-output runner:
 ./run-tests.sh
 ```
 
-It runs 47 cases across the seven programs: known outputs, large-output
-lengths (1000!, 1000 pi digits, the pi(10^6) prime count), and every
-usage/error path, checking stdout, exit status and the stderr message.
+It runs 54 cases across the eight programs: known outputs, large-output
+lengths (1000!, 1000 pi digits, the pi(10^6) prime count), RSA round trips,
+and every usage/error path, checking stdout, exit status and the stderr
+message.
 
 ## License
 
